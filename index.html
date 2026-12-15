@@ -32,6 +32,98 @@ main{max-width:1080px;margin:30px auto;padding:0 20px 60px}
 .style b{font-size:15px}
 .style span:last-child{display:block;color:var(--muted);font-size:12px;margin-top:5px}
 .select-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.select-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+/* 여행 방식 선택 */
+.travel-modes{
+ display:grid;
+ grid-template-columns:1fr 1fr;
+ gap:14px;
+}
+.travel-mode{
+ border:1px solid var(--line);
+ border-radius:18px;
+ padding:14px;
+ background:white;
+ cursor:pointer;
+ text-align:left;
+ color:var(--ink);
+ transition:.2s;
+}
+.travel-mode.active{
+ border:2px solid var(--wine);
+ background:var(--pink);
+ padding:13px;
+}
+.mode-visual{
+ height:145px;
+ border-radius:12px;
+ display:grid;
+ place-items:center;
+ margin-bottom:13px;
+ overflow:hidden;
+}
+.question-visual{
+ background:linear-gradient(145deg,#f8eeee,#ead8db);
+ color:var(--wine);
+ font-size:90px;
+ font-weight:900;
+}
+.region-visual{
+ background:linear-gradient(135deg,#713541,#a76b76);
+ color:white;
+ font-size:58px;
+}
+.travel-mode b{font-size:16px}
+.travel-mode small{
+ display:block;
+ color:var(--muted);
+ margin-top:6px;
+ line-height:1.5;
+}
+.region-options{margin-top:18px}
+.region-options.hidden{display:none}
+
+/* 주변 관광지 */
+.nearby{
+ margin-top:22px;
+ padding-top:20px;
+ border-top:1px solid var(--line);
+}
+.nearby h4{
+ font-size:17px;
+ margin:0 0 14px;
+}
+.nearby-list{
+ display:grid;
+ grid-template-columns:repeat(3,1fr);
+ gap:12px;
+}
+.nearby-card{
+ background:#fbf7f6;
+ border:1px solid var(--line);
+ border-radius:13px;
+ padding:14px;
+}
+.nearby-card b{
+ display:block;
+ color:var(--wine);
+ font-size:14px;
+ margin-bottom:7px;
+}
+.nearby-card p{
+ color:var(--muted);
+ font-size:12px;
+ line-height:1.6;
+ margin:0;
+}
+@media(max-width:700px){
+ .travel-modes{grid-template-columns:1fr 1fr}
+ .mode-visual{height:110px}
+ .question-visual{font-size:70px}
+ .nearby-list{grid-template-columns:1fr}
+}
+
 .field label{display:block;font-size:13px;font-weight:750;margin-bottom:8px}
 select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;background:white;color:var(--ink);font-size:14px}
 .themes{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
@@ -55,6 +147,44 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
 .why{font-size:12px;color:var(--wine);background:#fbf5f5;padding:11px;border-radius:10px;line-height:1.6}
 .result-themes{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
 .result-themes span{font-size:11px;background:#f6f1f1;padding:6px 9px;border-radius:20px;color:#76515a}
+
+/* 주변 추천 관광지 */
+.nearby{
+ margin-top:22px;
+ padding-top:20px;
+ border-top:1px solid var(--line);
+}
+.nearby h4{
+ font-size:17px;
+ margin:0 0 14px;
+}
+.nearby-list{
+ display:grid;
+ grid-template-columns:repeat(3,1fr);
+ gap:12px;
+}
+.nearby-card{
+ background:#fbf7f6;
+ border:1px solid var(--line);
+ border-radius:13px;
+ padding:14px;
+}
+.nearby-card b{
+ display:block;
+ color:var(--wine);
+ font-size:14px;
+ margin-bottom:7px;
+}
+.nearby-card p{
+ color:var(--muted);
+ font-size:12px;
+ line-height:1.6;
+ margin:0;
+}
+@media(max-width:700px){
+ .nearby-list{grid-template-columns:1fr}
+}
+
 .empty{display:none;padding:24px;margin-top:20px;border-radius:14px;background:#fbf5f5;color:var(--wine);font-size:14px;line-height:1.7}
 .roulette{margin:20px auto 0;width:190px;height:190px;border-radius:50%;border:10px solid #f1e2e4;background:conic-gradient(#8e4a57 0 25%,#e8cdd1 25% 50%,#713541 50% 75%,#f5e8e9 75%);display:grid;place-items:center;position:relative;box-shadow:0 8px 25px #71354122}
 .roulette:after{content:"";position:absolute;top:-17px;left:calc(50% - 10px);border-left:10px solid transparent;border-right:10px solid transparent;border-top:20px solid #33252a}
@@ -101,12 +231,29 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
 
  <section class="panel">
   <div class="section-head"><h2>02. 어떤 여행을 원하시나요?</h2><small>여행 유형을 선택해 주세요.</small></div>
-  <div class="styles" id="styles">
-   <button class="style" data-value="바다"><span class="emoji">🌊</span><b>바다</b><span>해변 · 항구 · 섬</span></button>
-   <button class="style" data-value="자연"><span class="emoji">🌿</span><b>자연</b><span>산 · 숲 · 계곡</span></button>
-   <button class="style" data-value="도시"><span class="emoji">🏙️</span><b>도시</b><span>맛집 · 쇼핑 · 문화</span></button>
-   <button class="style active" data-value="랜덤"><span class="emoji">🎲</span><b>랜덤</b><span>장르 구분 없이 발견</span></button>
-  </div>
+  
+<div class="styles" id="styles">
+ <button class="style active" data-value="전체">
+  <span class="emoji">🧭</span>
+  <b>전체 유형</b>
+  <span>모든 여행 유형</span>
+ </button>
+ <button class="style" data-value="바다">
+  <span class="emoji">🌊</span>
+  <b>바다</b>
+  <span>해변 · 항구 · 섬</span>
+ </button>
+ <button class="style" data-value="자연">
+  <span class="emoji">🌿</span>
+  <b>자연</b>
+  <span>산 · 숲 · 계곡</span>
+ </button>
+ <button class="style" data-value="도시">
+  <span class="emoji">🏙️</span>
+  <b>도시</b>
+  <span>맛집 · 쇼핑 · 문화</span>
+ </button>
+</div>
  </section>
 
  <section class="panel">
@@ -123,20 +270,45 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
   </div>
   <p class="note">테마를 선택하지 않으면 모든 테마의 여행지를 대상으로 추천합니다. 여러 테마를 선택하면 선택한 테마 중 하나 이상에 해당하는 여행지가 나옵니다.</p>
  </section>
+  
+<section class="panel">
+ <div class="section-head">
+  <h2>04. 어떤 방식으로 여행지를 찾을까요?</h2>
+  <small>원하는 여행 방식을 선택해 주세요.</small>
+ </div>
 
- <section class="panel">
-  <div class="section-head"><h2>04. 어느 지역으로 떠나볼까요?</h2><small>지역을 선택하지 않으면 전국에서 추천해요.</small></div>
+ <div class="travel-modes" id="travelModes">
+  <button class="travel-mode active" data-mode="random">
+   <div class="mode-visual question-visual">?</div>
+   <b>랜덤으로 떠나기</b>
+   <small>전국에서 조건에 맞는 여행지를 무작위로 추천해요.</small>
+  </button>
+
+  <button class="travel-mode" data-mode="region">
+   <div class="mode-visual region-visual">⌖</div>
+   <b>지역 직접 선택</b>
+   <small>가고 싶은 지역을 직접 골라 여행지를 찾아보세요.</small>
+  </button>
+ </div>
+
+ <div class="region-options hidden" id="regionOptions">
   <div class="select-grid">
    <div class="field">
     <label for="province">시·도 선택</label>
-    <select id="province"><option value="">전국</option></select>
+    <select id="province">
+     <option value="">전국</option>
+    </select>
    </div>
    <div class="field">
     <label for="district">시·군·구 선택</label>
-    <select id="district"><option value="">전체 지역</option></select>
+    <select id="district">
+     <option value="">전체 지역</option>
+    </select>
    </div>
   </div>
- </section>
+ </div>
+</section>
+
 
  <section class="panel">
   <div class="section-head"><h2>05. 나만의 여행지를 발견해 보세요.</h2><small>선택한 조건을 바탕으로 추천해요.</small></div>
@@ -156,6 +328,10 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
     <p class="desc" id="resultDesc"></p>
     <div class="why" id="resultWhy"></div>
     <div class="result-themes" id="resultThemes"></div>
+<div class="nearby" id="nearby">
+ <h4>주변 추천 관광지</h4>
+ <div class="nearby-list" id="nearbyList"></div>
+</div>
    </div>
   </div>
   <div class="roulette" id="roulette" style="display:none"><span>TRIP<br>PICK</span></div>
@@ -219,10 +395,11 @@ const destinations=raw.map(x=>({
  desc:x[6],why:x[7],img:x[8]
 }));
 
-let selected="랜덤";
-let selectedSeason="전체";
+let selected="전체";
+let travelMode="random";
 let last=null;
 let shown={};
+let selectedSeason="전체";
 
 const $=id=>document.getElementById(id);
 const selectedThemes=()=>[...document.querySelectorAll(".theme.active")].map(b=>b.dataset.value);
@@ -236,15 +413,42 @@ function fillDistricts(){
  const districts=[...new Set(destinations.filter(d=>!p||d.province===p).map(d=>d.district))].sort();
  $("district").innerHTML='<option value="">전체 지역</option>'+districts.map(d=>`<option value="${d}">${d}</option>`).join("");
 }
-$("province").addEventListener("change",()=>{
- fillDistricts();clearResult();
+function setTravelMode(mode){
+ travelMode=mode;
+
+ document.querySelectorAll(".travel-mode").forEach(btn=>{
+  btn.classList.toggle("active",btn.dataset.mode===mode);
+ });
+
+ $("regionOptions").classList.toggle("hidden",mode!=="region");
+
+ if(mode==="random"){
+  $("province").value="";
+  fillDistricts();
+ }
+
+ clearResult();
+}
+
+document.querySelectorAll(".travel-mode").forEach(btn=>{
+ btn.addEventListener("click",()=>{
+  setTravelMode(btn.dataset.mode);
+ });
 });
+
+$("province").addEventListener("change",()=>{
+ fillDistricts();
+ clearResult();
+});
+
 $("district").addEventListener("change",clearResult);
 
 document.querySelectorAll("#styles .style").forEach(btn=>{
  btn.addEventListener("click",()=>{
   selected=btn.dataset.value;
-  document.querySelectorAll("#styles .style").forEach(b=>b.classList.toggle("active",b===btn));
+  document.querySelectorAll("#styles .style").forEach(b=>{
+   b.classList.toggle("active",b===btn);
+  });
   clearResult();
  });
 });
@@ -267,13 +471,15 @@ function clearResult(){
  $("roulette").style.display="none";
 }
 
+
 function pick(isRoulette=false){
  const themes=selectedThemes();
- const province=$("province").value;
- const district=$("district").value;
+
+ const province=travelMode==="region"?$("province").value:"";
+ const district=travelMode==="region"?$("district").value:"";
 
  let pool=destinations.filter(d=>
-  (selected==="랜덤"||d.type===selected)&&
+  (selected==="전체"||d.type===selected)&&
   (selectedSeason==="전체"||d.seasons.includes(selectedSeason))&&
   (!themes.length||themes.some(t=>d.themes.includes(t)))&&
   (!province||d.province===province)&&
@@ -286,25 +492,40 @@ function pick(isRoulette=false){
   return;
  }
 
- const key=JSON.stringify([selected,selectedSeason,themes,province,district]);
+ const key=JSON.stringify([
+  travelMode,selected,selectedSeason,themes,province,district
+ ]);
+
  if(!shown[key])shown[key]=[];
 
  let choices=pool.filter(d=>!shown[key].includes(d.name));
+
  if(!choices.length){
   shown[key]=[];
   choices=pool;
  }
+
  const item=choices[Math.floor(Math.random()*choices.length)];
+
  shown[key].push(item.name);
  last=item;
 
- $("resultType").textContent=(isRoulette?"룰렛 결과":"추천 결과")+" · "+item.type;
+ $("resultType").textContent=
+  (isRoulette?"룰렛 결과":"추천 결과")+" · "+item.type;
+
  $("resultName").textContent=item.name;
  $("resultRegion").textContent=item.province+" "+item.district;
  $("resultDesc").textContent=item.desc;
  $("resultWhy").textContent=item.why;
- $("resultImg").style.backgroundImage=`linear-gradient(0deg,#0002,#0000),url('https://images.unsplash.com/${item.img}?auto=format&fit=crop&w=1000&q=80')`;
- $("resultThemes").innerHTML=item.themes.map(t=>`<span>${t}</span>`).join("");
+
+ $("resultImg").style.backgroundImage=
+  `linear-gradient(0deg,#0002,#0000),url('https://images.unsplash.com/${item.img}?auto=format&fit=crop&w=1000&q=80')`;
+
+ $("resultThemes").innerHTML=
+  item.themes.map(t=>`<span>${t}</span>`).join("");
+
+ renderNearby(item.name);
+
  $("empty").style.display="none";
  $("result").classList.add("show");
 
@@ -318,19 +539,119 @@ function pick(isRoulette=false){
  }
 }
 
+
 $("recommend").addEventListener("click",()=>pick(false));
+
+// 여행지별 주변 추천 관광지
+const nearbyData = {
+ "강릉": [
+  ["경포해변","넓은 백사장과 동해 바다 풍경을 즐길 수 있어요."],
+  ["오죽헌","신사임당과 율곡 이이의 역사적인 공간이에요."],
+  ["안목해변","바다를 바라보며 카페 거리를 즐길 수 있어요."]
+ ],
+ "속초": [
+  ["속초해수욕장","바다 산책과 해변 풍경을 즐겨보세요."],
+  ["영금정","바위 해안과 동해 전망을 감상할 수 있어요."],
+  ["속초관광수산시장","속초의 다양한 먹거리를 둘러볼 수 있어요."]
+ ],
+ "양양 서피비치": [
+  ["하조대","해안 절경과 등대 풍경을 감상할 수 있어요."],
+  ["죽도해변","서핑과 바다 풍경으로 알려진 해변이에요."],
+  ["낙산사","동해를 바라보는 사찰과 산책로가 있어요."]
+ ],
+ "부산 해운대": [
+  ["동백섬","해안 산책로와 바다 전망을 즐길 수 있어요."],
+  ["해운대블루라인파크","해안선을 따라 열차와 캡슐을 이용할 수 있어요."],
+  ["더베이101","마린시티 야경을 감상하기 좋은 곳이에요."]
+ ],
+ "부산 광안리": [
+  ["민락수변공원","바다와 광안대교를 바라볼 수 있어요."],
+  ["광안리해변","광안대교 야경과 해변 산책을 즐겨보세요."],
+  ["수영사적공원","수영 지역의 역사와 문화를 살펴볼 수 있어요."]
+ ],
+ "전주한옥마을": [
+  ["경기전","태조 이성계의 어진을 모신 역사 공간이에요."],
+  ["전동성당","한옥마을 인근의 대표적인 성당이에요."],
+  ["자만벽화마을","골목의 벽화와 아기자기한 풍경을 둘러볼 수 있어요."]
+ ],
+ "여수 해양공원": [
+  ["이순신광장","여수의 중심부에서 역사와 먹거리를 즐길 수 있어요."],
+  ["고소동 벽화마을","여수 바다와 골목 풍경을 감상할 수 있어요."],
+  ["돌산공원","여수 바다와 해상 케이블카 전망을 볼 수 있어요."]
+ ],
+ "제주 협재해수욕장": [
+  ["금능해수욕장","맑은 바다와 비양도 풍경을 감상할 수 있어요."],
+  ["한림공원","다양한 식물과 정원을 둘러볼 수 있어요."],
+  ["비양도","협재 앞바다에 자리한 작은 섬이에요."]
+ ],
+ "제주 성산일출봉": [
+  ["광치기해변","성산일출봉을 바라보는 해변이에요."],
+  ["섭지코지","해안 절경과 산책로를 즐길 수 있어요."],
+  ["아쿠아플라넷 제주","다양한 해양 생물을 관람할 수 있어요."]
+ ],
+ "남산공원": [
+  ["N서울타워","서울 도심의 전망과 야경을 감상할 수 있어요."],
+  ["남산골한옥마을","전통 한옥과 정원을 둘러볼 수 있어요."],
+  ["명동거리","쇼핑과 먹거리를 즐길 수 있는 번화가예요."]
+ ],
+ "수원화성": [
+  ["화성행궁","조선 시대 행궁의 모습을 살펴볼 수 있어요."],
+  ["방화수류정","수원화성의 아름다운 성곽 풍경을 감상할 수 있어요."],
+  ["행리단길","개성 있는 카페와 식당을 둘러볼 수 있어요."]
+ ],
+ "담양 죽녹원": [
+  ["관방제림","오래된 나무들이 이어지는 산책로예요."],
+  ["메타세쿼이아길","메타세쿼이아 가로수길을 걸을 수 있어요."],
+  ["담양 국수거리","담양의 다양한 국수 음식을 맛볼 수 있어요."]
+ ]
+};
+
+// 주변 관광지 화면 출력
+function renderNearby(name) {
+ const list = $("nearbyList");
+ const places = nearbyData[name];
+
+ if (!places) {
+  list.innerHTML =
+   '<p class="note">이 여행지의 주변 관광지 정보는 준비 중입니다.</p>';
+  return;
+ }
+
+ list.innerHTML = places.map(place => `
+  <div class="nearby-card">
+   <b>${place[0]}</b>
+   <p>${place[1]}</p>
+  </div>
+ `).join("");
+}
+ 
 $("rouletteBtn").addEventListener("click",()=>pick(true));
 
+
 $("reset").addEventListener("click",()=>{
- selected="랜덤";selectedSeason="전체";
- document.querySelectorAll("#styles .style").forEach(b=>b.classList.toggle("active",b.dataset.value==="랜덤"));
- document.querySelectorAll("#seasons .style").forEach(b=>b.classList.toggle("active",b.dataset.value==="전체"));
- document.querySelectorAll(".theme").forEach(b=>b.classList.remove("active"));
+ selected="전체";
+ selectedSeason="전체";
+
+ document.querySelectorAll("#styles .style").forEach(b=>{
+  b.classList.toggle("active",b.dataset.value==="전체");
+ });
+
+ document.querySelectorAll("#seasons .style").forEach(b=>{
+  b.classList.toggle("active",b.dataset.value==="전체");
+ });
+
+ document.querySelectorAll(".theme").forEach(b=>{
+  b.classList.remove("active");
+ });
+
  $("province").value="";
  fillDistricts();
+
  shown={};
+ setTravelMode("random");
  clearResult();
 });
+
 
 fillProvinces();
 fillDistricts();
