@@ -386,6 +386,11 @@ async function loadTouristData() {
   destinations = data.map(item => {
   const address = item.addr1 || "";
 const parts = address.split(/\s+/);
+   
+   if (address.includes("세종")) {
+    console.log("세종 원본 주소:", address);
+    console.log("세종 분리 결과:", parts);
+}
 
 const metroDistricts = ["광산구","남구","동구","북구","서구"];
 
