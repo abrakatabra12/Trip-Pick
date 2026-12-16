@@ -447,6 +447,11 @@ if (district === "능주면" || parts.includes("능주면")) {
     province = "전라남도";
     district = "화순군";
 }
+   if (parts[1] === "해운대구광역시") {
+    province = "부산광역시";
+    district = "해운대구";
+}
+   
    return {
     name: item.title,
     type: classifyType(item.title || ""),
