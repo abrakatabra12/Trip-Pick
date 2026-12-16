@@ -443,7 +443,10 @@ if (parts[0] === "김제시") {
     province = "전북특별자치도";
     district = parts[0];
 }
-
+if (district === "능주면" || parts.includes("능주면")) {
+    province = "전라남도";
+    district = "화순군";
+}
    return {
     name: item.title,
     type: classifyType(item.title || ""),
