@@ -423,9 +423,6 @@ const jeonnamCities = [
 let province = sidoAliases[parts[0]] || parts[0] || "지역 미상";
 let district = parts[1] || "지역 미상";
    
-   if (province === "세종특별자치시") {
-    district = "세종특별자치시";
-}
    if (parts[1] === "화순군" && parts[2] === "능주면") {
     district = "화순군";
 }
