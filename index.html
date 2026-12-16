@@ -420,6 +420,9 @@ const jeonnamCities = [
 
 let province = sidoAliases[parts[0]] || parts[0] || "지역 미상";
 let district = parts[1] || "지역 미상";
+   if (parts[1] === "화순군" && parts[2] === "능주면") {
+    district = "화순군";
+}
 
 if (parts[0] === "전남광주통합특별시" || parts[0] === "전남광주") {
  if (parts[0] === "전남광주통합특별시" && parts[1] === "화순군") {
