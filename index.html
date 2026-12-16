@@ -451,6 +451,9 @@ if (district === "능주면" || parts.includes("능주면")) {
     province = "부산광역시";
     district = "해운대구";
 }
+   if (address.includes("해운대구광역시")) {
+    console.log("해운대 주소 보정 확인:", address, province, district);
+}
    
    return {
     name: item.title,
