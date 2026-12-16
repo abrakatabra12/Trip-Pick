@@ -375,8 +375,8 @@ function classifyThemes(name) {
 
 async function loadTouristData() {
  try {
-  const response = await fetch("./tourist_spots.json");
-
+const response = await fetch("./tourist_spots_normalized.json");
+  
   if (!response.ok) {
    throw new Error("JSON 파일을 불러오지 못했습니다. 상태 코드: " + response.status);
   }
