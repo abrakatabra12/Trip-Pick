@@ -391,6 +391,8 @@ const metroDistricts = ["광산구","남구","동구","북구","서구"];
 
 const sidoAliases = {
  "서울": "서울특별시",
+ "세종": "세종특별자치시",
+ "세종특별시": "세종특별자치시",
  "부산": "부산광역시",
  "부산광역": "부산광역시",
  "대구": "대구광역시",
@@ -420,6 +422,10 @@ const jeonnamCities = [
 
 let province = sidoAliases[parts[0]] || parts[0] || "지역 미상";
 let district = parts[1] || "지역 미상";
+   
+   if (province === "세종특별자치시") {
+    district = "세종특별자치시";
+}
    if (parts[1] === "화순군" && parts[2] === "능주면") {
     district = "화순군";
 }
