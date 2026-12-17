@@ -1130,6 +1130,9 @@ async function getCarRoute(start, destination){
  }
 
  const route = data.routes[0];
+console.log("자동차 경로 좌표 개수:", route.geometry.coordinates.length);
+console.log("자동차 경로 시작 좌표:", route.geometry.coordinates[0]);
+console.log("자동차 경로 도착 좌표:", route.geometry.coordinates.at(-1));
 
  return {
   distance: route.distance,
