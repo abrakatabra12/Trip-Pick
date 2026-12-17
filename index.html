@@ -1210,8 +1210,6 @@ if(!response.ok){
  throw new Error("열차 시간표를 조회하지 못했습니다.");
 }
 
-const data = JSON.parse(responseText);
-
  const data = await response.json();
 
  if(data.response?.header?.resultCode !== "00"){
