@@ -1130,6 +1130,25 @@ async function getCarRoute(start, destination){
   coordinates: route.geometry.coordinates
  };
 }
+
+// 두 좌표 사이의 직선거리 계산 (km)
+function getStraightDistance(start, destination){
+
+ const R = 6371;
+
+ const lat1 = start.latitude * Math.PI / 180;
+ const lat2 = destination.latitude * Math.PI / 180;
+
+ const dLat = (destination.latitude - start.latitude) * Math.PI / 180;
+ const dLon = (destination.longitude - start.longitude) * Math.PI / 180;
+
+ const a =
+  Math.sin(dLat / 2) ** 2 +
+  Math.cos(lat1) * Math.cos(lat2) *
+  Math.sin(dLon / 2) ** 2;
+
+ return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+} 
  
 // 도보 예상 경로 조회
 async function getWalkingRoute(start, destination){
@@ -1147,10 +1166,22 @@ async function getWalkingRoute(start, destination){
  const response = await fetch(url);
 
  if(!response.ok){
-  const errorText = await response.text();
-  console.error("도보 경로 오류:", response.status, errorText);
-  throw new Error("도보 경로를 조회하지 못했습니다.");
+ const errorText = await response.text();
+
+ console.error("도보 경로 오류:", response.status, errorText);
+
+ let errorData = {};
+
+ try{
+  errorData = JSON.parse(errorText);
+ }catch(e){}
+
+ if(errorData.code === "DistanceExceeded"){
+  throw new Error("걸어서 이동할 수 없는 경로입니다. 다른 이동수단을 선택해 주세요.");
  }
+
+ throw new Error("도보 경로를 조회하지 못했습니다.");
+}
 
  const data = await response.json();
 
