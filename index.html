@@ -281,6 +281,46 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
  margin-top: 18px;
 }
 
+ /* 랜덤 여행지 다트 팝업 */
+.dart-content {
+ width: 100%;
+ max-width: 520px;
+ text-align: center;
+}
+
+.dart-content h2 {
+ color: #713541;
+ margin-bottom: 8px;
+}
+
+#dartText {
+ color: #8e4a57;
+ font-size: 20px;
+ font-weight: bold;
+ margin-bottom: 20px;
+}
+
+.dart-map {
+ position: relative;
+ width: 100%;
+ max-width: 420px;
+ margin: 0 auto;
+}
+
+.dart-map img {
+ display: block;
+ width: 100%;
+ height: auto;
+}
+
+#dartPin {
+ position: absolute;
+ top: 50%;
+ left: 50%;
+ font-size: 34px;
+ transform: translate(-50%, -100%);
+}
+ 
 </style>
 
 <script
@@ -431,7 +471,22 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
  </section>
  <div class="footer">TRIP PICK · 작은 여행의 시작<br>개인 및 친구들과 사용하는 무료 프로젝트</div>
 </main>
+ 
+<!-- 랜덤 여행지 선택 팝업 -->
+<div class="modal-overlay" id="dartModal" style="display:none;">
+ <div class="modal-content dart-content">
 
+  <h2>오늘의 여행지는?</h2>
+  <p id="dartText">두구 두구 두구...</p>
+
+  <div class="dart-map">
+   <img src="./korea_map.png" alt="대한민국 지도">
+   <div id="dartPin">📍</div>
+  </div>
+
+ </div>
+</div>
+ 
 <!-- 이동 방법 선택 팝업 -->
 <div class="modal-overlay" id="movementModal" style="display:none;">
  <div class="modal-content">
@@ -1134,6 +1189,17 @@ guidanceButton.addEventListener("click",()=>{
  }
 });
 
+ // 다트 지도 팝업 테스트
+function openDartModal(){
+ $("dartModal").style.display = "flex";
+}
+
+// 다트 팝업 닫기
+$("dartModal").addEventListener("click",(e)=>{
+ if(e.target === $("dartModal")){
+  $("dartModal").style.display = "none";
+ }
+});
  
 loadTouristData();
 </script>
