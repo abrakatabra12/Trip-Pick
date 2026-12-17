@@ -695,6 +695,7 @@ const key=JSON.stringify([
 
  shown[key].push(item.name);
  last=item;
+ window.selectedDestination = item;
 
  $("resultType").textContent=
   (isRoulette?"룰렛 결과":"추천 결과")+" · "+item.type;
@@ -910,6 +911,16 @@ $("findRouteBtn").addEventListener("click",()=>{
 
  console.log("출발지:", manualStart || "현재 위치");
  console.log("이동수단:", transport);
+ const destination = window.selectedDestination;
+
+if(!destination){
+ alert("먼저 여행지를 추천받아 주세요.");
+ return;
+}
+
+console.log("목적지:", destination.name);
+console.log("목적지 주소:", destination.addr1);
+console.log("목적지 좌표:", destination.mapy, destination.mapx);
 });
  
 loadTouristData();
