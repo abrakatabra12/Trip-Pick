@@ -1184,7 +1184,8 @@ async function getNearbyStations(location){
 }
 
  
- // 열차 시간표 조회
+
+// 열차 시간표 조회
 async function getTrainTimetable(departureStation, arrivalStation, date){
 
  const url = new URL(
@@ -1200,19 +1201,25 @@ async function getTrainTimetable(departureStation, arrivalStation, date){
  url.searchParams.set("depPlandTime", date);
 
  const response = await fetch(url);
+ const responseText = await response.text();
 
-const responseText = await response.text();
+ console.log("열차 API HTTP 상태:", response.status);
+ console.log("열차 API 응답 내용:", responseText);
 
-console.log("열차 API HTTP 상태:", response.status);
-console.log("열차 API 응답 내용:", responseText);
+ if(!response.ok){
+  throw new Error("열차 시간표를 조회하지 못했습니다.");
+ }
 
-if(!response.ok){
- throw new Error("열차 시간표를 조회하지 못했습니다.");
-}
+ let data;
 
- const data = await response.json();
+ try{
+  data = JSON.parse(responseText);
+ }catch(error){
+  throw new Error("열차 API 응답을 해석하지 못했습니다.");
+ }
 
  if(data.response?.header?.resultCode !== "00"){
+  console.error("열차 API 오류:", data);
   throw new Error("열차 시간표 조회에 실패했습니다.");
  }
 
