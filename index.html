@@ -1424,7 +1424,7 @@ guidanceButton.addEventListener("click",()=>{
  }catch(error){
   console.error("경로 조회 오류:",error);
   routeDetails.innerHTML =
-   `<p style="color:#b00020;">${error.message}</p>`;
+   `<p style="color:#b00020; white-space:pre-line;">${error.message}</p>`;
  }
 });
 
