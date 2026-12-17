@@ -879,8 +879,12 @@ $("manualLocationBtn").addEventListener("click",()=>{
  $("manualLocationBtn").classList.add("active");
  $("currentLocationBtn").classList.remove("active");
  $("startLocation").style.display="block";
-});
 
+ $("startLocation").focus();
+
+ window.currentLatitude = null;
+ window.currentLongitude = null;
+});
  
 loadTouristData();
 </script>
