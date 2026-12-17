@@ -320,6 +320,39 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
  font-size: 34px;
  transform: translate(-50%, -100%);
 }
+
+/* 다트 날아가는 애니메이션 */
+#dartPin {
+ position: absolute;
+ top: 0;
+ left: 0;
+ font-size: 38px;
+ z-index: 5;
+ opacity: 0;
+ transform: translate(-50%, -150%) rotate(-45deg);
+}
+
+#dartPin.fly {
+ animation: dartFly 0.8s ease-out forwards;
+}
+
+@keyframes dartFly {
+ 0% {
+  opacity: 0;
+  top: -10%;
+  left: 90%;
+  transform: translate(-50%, -50%) rotate(-45deg) scale(1.5);
+ }
+ 70% {
+  opacity: 1;
+ }
+ 100% {
+  opacity: 1;
+  top: var(--target-y);
+  left: var(--target-x);
+  transform: translate(-50%, -100%) rotate(0deg) scale(1);
+ }
+}
  
 </style>
 
@@ -732,11 +765,47 @@ function clearResult(){
  $("roulette").style.display="none";
 }
 
+ // 다트가 도착할 지역 선택
+function selectRandomProvince(){
+ 
+const provinces = [...new Set(
+  destinations
+   .map(d => d.province)
+   .filter(Boolean)
+ )];
+
+ return provinces[
+  Math.floor(Math.random() * provinces.length)
+ ];
+}
+ 
+ // 대한민국 시·도별 다트 위치 (지도 기준 %)
+const provincePositions = {
+ "서울특별시": { x: 47, y: 28 },
+ "인천광역시": { x: 35, y: 31 },
+ "경기도": { x: 51, y: 25 },
+ "강원특별자치도": { x: 75, y: 17 },
+ "충청북도": { x: 62, y: 40 },
+ "충청남도": { x: 37, y: 44 },
+ "대전광역시": { x: 53, y: 49 },
+ "세종특별자치시": { x: 47, y: 45 },
+ "전북특별자치도": { x: 48, y: 58 },
+ "광주광역시": { x: 36, y: 69 },
+ "전라남도": { x: 48, y: 77 },
+ "경상북도": { x: 76, y: 43 },
+ "대구광역시": { x: 73, y: 57 },
+ "울산광역시": { x: 86, y: 64 },
+ "부산광역시": { x: 80, y: 69 },
+ "경상남도": { x: 68, y: 70 },
+ "제주특별자치도": { x: 43, y: 94 }
+};
 
 function pick(isRoulette=false){
  const themes=selectedThemes();
 
- const province=travelMode==="region"?$("province").value:"";
+const province =
+ window.dartSelectedProvince ||
+ (travelMode==="region" ? $("province").value : "");
  const district=travelMode==="region"?$("district").value:"";
  const town=travelMode==="region"?$("town").value:"";
 
@@ -804,9 +873,51 @@ $("resultImg").style.backgroundImage = item.img
  }
 }
 
+// 랜덤 여행지 다트 추천 실행
+async function startDartPick(){
 
-$("recommend").addEventListener("click",()=>pick(false));
+ const themes = selectedThemes();
 
+ const pool = destinations.filter(d =>
+  (selected === "전체" || d.type === selected) &&
+  (!themes.length || themes.some(t => d.themes.includes(t)))
+ );
+
+ if(!pool.length){
+  pick(false);
+  return;
+ }
+
+ const province = selectRandomProvince(pool);
+
+ if(!province){
+  pick(false);
+  return;
+ }
+
+ window.dartSelectedProvince = province;
+
+ openDartModal(province);
+
+ // 다트 애니메이션이 끝날 때까지 대기
+ await new Promise(resolve => setTimeout(resolve, 1100));
+
+ $("dartModal").style.display = "none";
+
+ // 선택된 지역에서 여행지 추천
+ pick(false);
+
+ window.dartSelectedProvince = "";
+}
+ 
+$("recommend").addEventListener("click",()=>{
+ if(travelMode === "random"){
+  startDartPick();
+ }else{
+  pick(false);
+ }
+});
+ 
 // 여행지별 주변 추천 관광지
 const nearbyData = {
  "강릉": [
@@ -1190,8 +1301,33 @@ guidanceButton.addEventListener("click",()=>{
 });
 
  // 다트 지도 팝업 테스트
-function openDartModal(){
- $("dartModal").style.display = "flex";
+// 다트 지도 팝업 열기 및 애니메이션
+function openDartModal(province){
+
+ const position = provincePositions[province];
+
+ if(!position){
+  console.log("지도 위치를 찾을 수 없는 지역:", province);
+  return;
+ }
+
+ const modal = $("dartModal");
+ const pin = $("dartPin");
+ const map = document.querySelector(".dart-map");
+
+ $("dartText").textContent = "두구 두구 두구...";
+
+ pin.classList.remove("fly");
+ pin.style.opacity = "0";
+
+ map.style.setProperty("--target-x", position.x + "%");
+ map.style.setProperty("--target-y", position.y + "%");
+
+ modal.style.display = "flex";
+
+ void pin.offsetWidth;
+
+ pin.classList.add("fly");
 }
 
 // 다트 팝업 닫기
