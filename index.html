@@ -467,6 +467,11 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
 
   <div id="routeResult" style="display:none; margin-top:24px;">
  <h3>이동 경로 안내</h3>
+   
+ <div id="routeMap"
+ style="width:100%; height:280px; margin:16px 0; border-radius:12px; display:none;">
+</div>  
+   
  <div id="routeDetails"></div>
 </div>
  </div>
@@ -865,6 +870,67 @@ function showKakaoMap(item){
   return;
  }
 
+ // 장소 이름이나 주소를 좌표로 변환
+function getLocationCoordinates(address){
+ return new Promise((resolve,reject)=>{
+
+  const geocoder = new kakao.maps.services.Geocoder();
+
+  geocoder.addressSearch(address,(result,status)=>{
+   if(status === kakao.maps.services.Status.OK && result.length){
+    resolve({
+     latitude: Number(result[0].y),
+     longitude: Number(result[0].x)
+    });
+    return;
+   }
+
+   const places = new kakao.maps.services.Places();
+
+   places.keywordSearch(address,(result,status)=>{
+    if(status === kakao.maps.services.Status.OK && result.length){
+     resolve({
+      latitude: Number(result[0].y),
+      longitude: Number(result[0].x)
+     });
+    }else{
+     reject(new Error("출발지 위치를 찾을 수 없습니다."));
+    }
+   });
+  });
+ });
+}
+
+ // 자동차 예상 경로 조회
+async function getCarRoute(start, destination){
+
+ const url =
+  `https://router.project-osrm.org/route/v1/driving/` +
+  `${start.longitude},${start.latitude};` +
+  `${destination.longitude},${destination.latitude}` +
+  `?overview=full&geometries=geojson`;
+
+ const response = await fetch(url);
+
+ if(!response.ok){
+  throw new Error("자동차 경로를 조회하지 못했습니다.");
+ }
+
+ const data = await response.json();
+
+ if(data.code !== "Ok" || !data.routes.length){
+  throw new Error("조회 가능한 자동차 경로가 없습니다.");
+ }
+
+ const route = data.routes[0];
+
+ return {
+  distance: route.distance,
+  duration: route.duration,
+  coordinates: route.geometry.coordinates
+ };
+}
+
  const mapOption = {
   center: new kakao.maps.LatLng(latitude, longitude),
   level: 7
@@ -934,7 +1000,8 @@ $("startLocation").addEventListener("input",()=>{
 });
 
 // 경로 확인 버튼 클릭
-$("findRouteBtn").addEventListener("click",()=>{
+$("findRouteBtn").addEventListener("click",async ()=>{
+
  const transport = $("transportMode").value;
  const manualStart = $("startLocation").value.trim();
 
@@ -944,43 +1011,110 @@ $("findRouteBtn").addEventListener("click",()=>{
   return;
  }
 
- if($("currentLocationBtn").classList.contains("active") &&
-    (window.currentLatitude == null || window.currentLongitude == null)){
-  alert("현재 위치를 먼저 확인해 주세요.");
+ const destination = window.selectedDestination;
+
+ if(!destination){
+  alert("먼저 여행지를 추천받아 주세요.");
   return;
  }
 
- console.log("출발지:", manualStart || "현재 위치");
- console.log("이동수단:", transport);
- const destination = window.selectedDestination;
+ const routeResult = $("routeResult");
+ const routeDetails = $("routeDetails");
+ const routeMap = $("routeMap");
 
-if(!destination){
- alert("먼저 여행지를 추천받아 주세요.");
- return;
-}
+ routeResult.style.display = "block";
+ routeDetails.innerHTML = "경로를 조회하고 있습니다...";
+ routeMap.style.display = "none";
 
-console.log("목적지:", destination.name);
-console.log("목적지 주소:", destination.addr1);
-console.log("목적지 좌표:", destination.mapy, destination.mapx);
- // 경로 결과 영역 표시
-const routeResult = $("routeResult");
-const routeDetails = $("routeDetails");
+ try{
+  if(transport !== "driving"){
+   routeDetails.innerHTML =
+    "현재 자동차 경로만 시험적으로 지원합니다. 다른 이동수단은 다음 단계에서 연결할 예정입니다.";
+   return;
+  }
 
-routeResult.style.display = "block";
+  let start;
 
-const startName = manualStart || "현재 위치";
-const destinationName = destination.name;
+  if($("manualLocationBtn").classList.contains("active")){
+   start = await getLocationCoordinates(manualStart);
+  }else{
+   if(
+    typeof window.currentLatitude !== "number" ||
+    typeof window.currentLongitude !== "number"
+   ){
+    throw new Error("현재 위치를 먼저 확인해 주세요.");
+   }
 
-routeDetails.innerHTML = `
- <div style="padding:16px; background:#fff; border-radius:12px; margin-top:12px;">
-  <p><strong>출발지</strong> : ${startName}</p>
-  <p><strong>도착지</strong> : ${destinationName}</p>
-  <p style="color:#888; font-size:13px;">
-   실제 이동 경로와 예상 시간은 다음 단계에서 연결합니다.
-  </p>
- </div>
-`;
+   start = {
+    latitude: window.currentLatitude,
+    longitude: window.currentLongitude
+   };
+  }
+
+  const end = {
+   latitude: Number(destination.mapy),
+   longitude: Number(destination.mapx)
+  };
+
+  if(!Number.isFinite(end.latitude) || !Number.isFinite(end.longitude)){
+   throw new Error("목적지 좌표를 확인할 수 없습니다.");
+  }
+
+  const route = await getCarRoute(start,end);
+
+  const distance = (route.distance / 1000).toFixed(1);
+  const totalMinutes = Math.round(route.duration / 60);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+
+  const timeText = hours > 0
+   ? `${hours}시간 ${minutes}분`
+   : `${minutes}분`;
+
+  routeDetails.innerHTML = `
+   <div style="padding:16px; background:#fff; border-radius:12px; margin-top:12px;">
+    <p><strong>출발지</strong> : ${manualStart || "현재 위치"}</p>
+    <p><strong>도착지</strong> : ${destination.name}</p>
+    <p><strong>예상 거리</strong> : ${distance}km</p>
+    <p><strong>예상 시간</strong> : ${timeText}</p>
+    <p style="color:#888; font-size:13px;">
+     실시간 교통정보가 반영되지 않은 예상 경로입니다.
+    </p>
+   </div>
+  `;
+
+  routeMap.style.display = "block";
+
+  const path = route.coordinates.map(coord =>
+   new kakao.maps.LatLng(coord[1],coord[0])
+  );
+
+  const map = new kakao.maps.Map(routeMap,{
+   center: path[0],
+   level: 7
+  });
+
+  const line = new kakao.maps.Polyline({
+   path: path,
+   strokeWeight: 6,
+   strokeColor: "#713541",
+   strokeOpacity: 0.85,
+   strokeStyle: "solid"
+  });
+
+  line.setMap(map);
+
+  const bounds = new kakao.maps.LatLngBounds();
+  path.forEach(point => bounds.extend(point));
+  map.setBounds(bounds);
+
+ }catch(error){
+  console.error("경로 조회 오류:",error);
+  routeDetails.innerHTML =
+   `<p style="color:#b00020;">${error.message}</p>`;
+ }
 });
+
  
 loadTouristData();
 </script>
