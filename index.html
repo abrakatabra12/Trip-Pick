@@ -885,6 +885,32 @@ $("manualLocationBtn").addEventListener("click",()=>{
  window.currentLatitude = null;
  window.currentLongitude = null;
 });
+
+// 직접 입력한 출발지 저장
+$("startLocation").addEventListener("input",()=>{
+ window.manualStartLocation = $("startLocation").value.trim();
+});
+
+// 경로 확인 버튼 클릭
+$("findRouteBtn").addEventListener("click",()=>{
+ const transport = $("transportMode").value;
+ const manualStart = $("startLocation").value.trim();
+
+ if($("manualLocationBtn").classList.contains("active") && !manualStart){
+  alert("출발지를 입력해 주세요.");
+  $("startLocation").focus();
+  return;
+ }
+
+ if($("currentLocationBtn").classList.contains("active") &&
+    (window.currentLatitude == null || window.currentLongitude == null)){
+  alert("현재 위치를 먼저 확인해 주세요.");
+  return;
+ }
+
+ console.log("출발지:", manualStart || "현재 위치");
+ console.log("이동수단:", transport);
+});
  
 loadTouristData();
 </script>
