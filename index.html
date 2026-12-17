@@ -1159,6 +1159,9 @@ async function getNearbyStations(location){
  url.searchParams.set("x", location.longitude);
  url.searchParams.set("y", location.latitude);
 
+ console.log("기차역 검색 좌표:", location);
+ console.log("기차역 검색 요청:", url.toString());
+
  let response;
 
  try{
