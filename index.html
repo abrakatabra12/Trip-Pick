@@ -220,7 +220,7 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
 <main>
 
  <section class="panel">
-  <div class="section-head"><h2>02. 어떤 여행을 원하시나요?</h2><small>여행 유형을 선택해 주세요.</small></div>
+  <div class="section-head"><h2>01. 어떤 여행을 원하시나요?</h2><small>여행 유형을 선택해 주세요.</small></div>
   
 <div class="styles" id="styles">
  <button class="style active" data-value="전체">
@@ -247,7 +247,7 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
  </section>
 
  <section class="panel">
-  <div class="section-head"><h2>03. 어떤 테마를 찾으시나요?</h2><small>여러 개를 선택할 수 있어요.</small></div>
+  <div class="section-head"><h2>02. 어떤 테마를 찾으시나요?</h2><small>여러 개를 선택할 수 있어요.</small></div>
   <div class="themes" id="themes">
    <button class="theme" data-value="휴식·힐링">🌱 휴식·힐링</button>
    <button class="theme" data-value="글램핑·캠핑">🏕️ 글램핑·캠핑</button>
@@ -263,7 +263,7 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
   
 <section class="panel">
  <div class="section-head">
-  <h2>04. 어떤 방식으로 여행지를 찾을까요?</h2>
+  <h2>03. 어떤 방식으로 여행지를 찾을까요?</h2>
   <small>원하는 여행 방식을 선택해 주세요.</small>
  </div>
 
@@ -306,7 +306,7 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
 
 
  <section class="panel">
-  <div class="section-head"><h2>05. 나만의 여행지를 발견해 보세요.</h2><small>선택한 조건을 바탕으로 추천해요.</small></div>
+  <div class="section-head"><h2>04. 나만의 여행지를 발견해 보세요.</h2><small>선택한 조건을 바탕으로 추천해요.</small></div>
   <div class="actions">
    <button class="btn primary" id="recommend">✦ 여행지 추천받기</button>
    <button class="btn secondary" id="rouletteBtn">🎲 랜덤 룰렛</button>
@@ -508,6 +508,16 @@ $("district").addEventListener("change",()=>{
  
 $("district").addEventListener("change",clearResult);
 
+ document.querySelectorAll("#styles .style").forEach(btn=>{
+ btn.addEventListener("click",()=>{
+  selected=btn.dataset.value;
+  document.querySelectorAll("#styles .style").forEach(b=>{
+   b.classList.toggle("active",b===btn);
+  });
+  clearResult();
+ });
+});
+ 
 document.querySelectorAll(".theme").forEach(btn=>{
  btn.addEventListener("click",()=>{
   btn.classList.toggle("active");clearResult();
