@@ -870,8 +870,6 @@ function showKakaoMap(item){
   return;
  }
 
- // 자동차 예상 경로 조회
-async function getCarRoute(start, destination){
 
  const url =
   `https://router.project-osrm.org/route/v1/driving/` +
@@ -916,6 +914,36 @@ async function getCarRoute(start, destination){
  marker.setMap(map);
 }
 
+// 자동차 예상 경로 조회
+async function getCarRoute(start, destination){
+
+ const url =
+  `https://router.project-osrm.org/route/v1/driving/` +
+  `${start.longitude},${start.latitude};` +
+  `${destination.longitude},${destination.latitude}` +
+  `?overview=full&geometries=geojson`;
+
+ const response = await fetch(url);
+
+ if(!response.ok){
+  throw new Error("자동차 경로를 조회하지 못했습니다.");
+ }
+
+ const data = await response.json();
+
+ if(data.code !== "Ok" || !data.routes.length){
+  throw new Error("조회 가능한 자동차 경로가 없습니다.");
+ }
+
+ const route = data.routes[0];
+
+ return {
+  distance: route.distance,
+  duration: route.duration,
+  coordinates: route.geometry.coordinates
+ };
+}
+ 
 // 장소 이름이나 주소를 좌표로 변환
 function getLocationCoordinates(address){
  return new Promise((resolve,reject)=>{
