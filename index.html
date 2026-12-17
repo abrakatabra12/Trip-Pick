@@ -1092,6 +1092,16 @@ $("findRouteBtn").addEventListener("click",async ()=>{
    </div>
   `;
 
+  const guidanceButton = document.getElementById("startKakaoGuidance");
+
+guidanceButton.addEventListener("click",()=>{
+ const kakaoUrl =
+  `kakaomap://route?sp=${start.latitude},${start.longitude}` +
+  `&ep=${end.latitude},${end.longitude}&by=car`;
+
+ window.location.href = kakaoUrl;
+});
+  
   routeMap.style.display = "block";
 
   const path = route.coordinates.map(coord =>
