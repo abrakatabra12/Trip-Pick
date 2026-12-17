@@ -295,18 +295,45 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
      <option value="">전체 지역</option>
     </select>
    </div>
-   <div class="field" id="townField">
+     <div class="field" id="townField">
     <label for="town">읍·면·동·리 선택</label>
     <select id="town">
      <option value="">전체 지역</option>
     </select>
    </div>
+  </div>
+ </div>
+</section>
 
+</section>
+ 
+</div>
+</section>
+ 
+<section class="panel">
+ <div class="section-head">
+  <h2>04. 어디에서 출발하시나요?</h2>
+  <small>현재 위치를 사용하거나 출발지를 직접 입력할 수 있어요.</small>
+ </div>
+
+ <div class="field">
+  <label>출발지 설정</label>
+  <div class="travel-modes">
+   <button type="button" class="travel-mode active" id="currentLocationBtn">
+    현재 내 위치 사용
+   </button>
+   <button type="button" class="travel-mode" id="manualLocationBtn">
+    직접 입력
+   </button>
+  </div>
+  <input type="text" id="startLocation" placeholder="출발할 주소나 장소를 입력하세요." style="display:none;">
+  <p id="locationStatus">현재 위치를 확인할 준비가 되었습니다.</p>
+ </div>
 </section>
 
 
  <section class="panel">
-  <div class="section-head"><h2>04. 나만의 여행지를 발견해 보세요.</h2><small>선택한 조건을 바탕으로 추천해요.</small></div>
+  <div class="section-head"><h2>05. 나만의 여행지를 발견해 보세요.</h2><small>선택한 조건을 바탕으로 추천해요.</small></div>
   <div class="actions">
    <button class="btn primary" id="recommend">✦ 여행지 추천받기</button>
    <button class="btn secondary" id="rouletteBtn">🎲 랜덤 룰렛</button>
