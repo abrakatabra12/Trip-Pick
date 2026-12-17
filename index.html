@@ -309,28 +309,6 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
  
 </div>
 </section>
- 
-<section class="panel">
- <div class="section-head">
-  <h2>04. 어디에서 출발하시나요?</h2>
-  <small>현재 위치를 사용하거나 출발지를 직접 입력할 수 있어요.</small>
- </div>
-
- <div class="field">
-  <label>출발지 설정</label>
-  <div class="travel-modes">
-   <button type="button" class="travel-mode active" id="currentLocationBtn">
-    현재 내 위치 사용
-   </button>
-   <button type="button" class="travel-mode" id="manualLocationBtn">
-    직접 입력
-   </button>
-  </div>
-  <input type="text" id="startLocation" placeholder="출발할 주소나 장소를 입력하세요." style="display:none;">
-  <p id="locationStatus">현재 위치를 확인할 준비가 되었습니다.</p>
- </div>
-</section>
-
 
  <section class="panel">
   <div class="section-head"><h2>05. 나만의 여행지를 발견해 보세요.</h2><small>선택한 조건을 바탕으로 추천해요.</small></div>
@@ -354,6 +332,13 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
  <h4>주변 추천 관광지</h4>
  <div class="nearby-list" id="nearbyList"></div>
 </div>
+
+<div class="movement-action">
+ <button type="button" class="btn primary" id="movementBtn">
+  이동 방법 알아보기
+ </button>
+</div>    
+    
    </div>
   </div>
   <div class="roulette" id="roulette" style="display:none"><span>TRIP<br>PICK</span></div>
@@ -361,6 +346,45 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
  <div class="footer">TRIP PICK · 작은 여행의 시작<br>개인 및 친구들과 사용하는 무료 프로젝트</div>
 </main>
 
+<!-- 이동 방법 선택 팝업 -->
+<div class="modal-overlay" id="movementModal" style="display:none;">
+ <div class="modal-content">
+  <button type="button" class="modal-close" id="closeMovementModal">×</button>
+
+  <h2>어떻게 이동할까요?</h2>
+  <p>출발지와 이동수단을 선택해 주세요.</p>
+
+  <div class="field">
+   <label>출발지 설정</label>
+   <div class="travel-modes">
+    <button type="button" class="travel-mode active" id="currentLocationBtn">
+     현재 내 위치
+    </button>
+    <button type="button" class="travel-mode" id="manualLocationBtn">
+     직접 입력
+    </button>
+   </div>
+   <input type="text" id="startLocation"
+    placeholder="출발할 주소나 장소를 입력하세요."
+    style="display:none;">
+  </div>
+
+  <div class="field">
+   <label for="transportMode">이동수단</label>
+   <select id="transportMode">
+    <option value="driving">자동차</option>
+    <option value="ktx">KTX·기차</option>
+    <option value="bus">고속·시외버스</option>
+    <option value="public">대중교통</option>
+   </select>
+  </div>
+
+  <button type="button" class="btn primary" id="findRouteBtn">
+   경로 및 예상 시간 확인
+  </button>
+ </div>
+</div>
+ 
 <script>
 // 여행지 데이터
 // 형식: 이름, 유형, 시도, 시군구, 계절, 테마, 설명, 추천 이유, 사진
