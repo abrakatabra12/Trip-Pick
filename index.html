@@ -299,14 +299,19 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
      <option value="">전국</option>
     </select>
    </div>
-   <div class="field">
-    <label for="district">시·군·구 / 읍·면·리 선택</label>
+   <div class="field" id="districtField">
+    <label for="district">시·군·구 선택</label>
     <select id="district">
      <option value="">전체 지역</option>
     </select>
    </div>
-  </div>
- </div>
+   <div class="field" id="townField">
+    <label for="town">읍·면·동·리 선택</label>
+    <select id="town">
+     <option value="">전체 지역</option>
+    </select>
+   </div>
+
 </section>
 
 
@@ -383,91 +388,16 @@ const response = await fetch("./tourist_spots_normalized.json");
 
   const data = await response.json();
 
-  destinations = data.map(item => {
+  
+destinations = data.map(item => {
   const address = item.addr1 || "";
-const parts = address.split(/\s+/);
-   
-   if (address.includes("세종")) {
-    console.log("세종 원본 주소:", address);
-    console.log("세종 분리 결과:", parts);
-}
 
-const metroDistricts = ["광산구","남구","동구","북구","서구"];
-
-const sidoAliases = {
- "서울": "서울특별시",
- "세종": "세종특별자치시",
- "세종특별시": "세종특별자치시",
- "부산": "부산광역시",
- "부산광역": "부산광역시",
- "대구": "대구광역시",
- "인천": "인천광역시",
- "광주": "광주광역시",
- "광주특별시": "광주광역시",
- "광주광역사": "광주광역시",
- "대전": "대전광역시",
- "울산": "울산광역시",
- "경기": "경기도",
- "강원": "강원특별자치도",
- "충북": "충청북도",
- "충남": "충청남도",
- "전북": "전북특별자치도",
- "전남": "전라남도",
- "경북": "경상북도",
- "경남": "경상남도",
- "제주": "제주특별자치도"
-};
-
-const jeonnamCities = [
- "강진군","고흥군","곡성군","광양시","구례군","나주시",
- "담양군","목포시","무안군","보성군","순천시","신안군",
- "여수시","영광군","영암군","완도군","장성군","장흥군",
- "진도군","함평군","해남군","화순군"
-];
-
-let province = sidoAliases[parts[0]] || parts[0] || "지역 미상";
-let district = parts[1] || "지역 미상";
-   
-   if (parts[1] === "화순군" && parts[2] === "능주면") {
-    district = "화순군";
-}
-
-if (parts[0] === "전남광주통합특별시" || parts[0] === "전남광주") {
- if (parts[0] === "전남광주통합특별시" && parts[1] === "화순군") {
-    province = "전라남도";
-    district = "화순군";
-}
-    province = metroDistricts.includes(parts[1])
-        ? "광주광역시"
-        : "전라남도";
-}
-
-if (jeonnamCities.includes(parts[0])) {
-    province = "전라남도";
-    district = parts[0];
-}
-
-if (parts[0] === "김제시") {
-    province = "전북특별자치도";
-    district = parts[0];
-}
-if (district === "능주면" || parts.includes("능주면")) {
-    province = "전라남도";
-    district = "화순군";
-}
-   if (parts[1] === "해운대구광역시") {
-    province = "부산광역시";
-    district = "해운대구";
-}
-   if (address.includes("해운대구광역시")) {
-    console.log("해운대 주소 보정 확인:", address, province, district);
-}
-   
-   return {
+  return {
     name: item.title,
     type: classifyType(item.title || ""),
-    province: province,
-    district: district,
+    province: item.province || "지역 미상",
+    district: item.district || "",
+    town: item.town || "",
     seasons: ["봄","여름","가을","겨울"],
     themes: classifyThemes(item.title || ""),
     desc: address
@@ -479,8 +409,8 @@ if (district === "능주면" || parts.includes("능주면")) {
     address: address,
     mapx: item.mapx,
     mapy: item.mapy
-   };
-  });
+  };
+});
 
   console.log(
   "능주면 데이터:",
@@ -511,11 +441,50 @@ function fillProvinces(){
  const provinces=[...new Set(destinations.map(d=>d.province))].sort();
  $("province").innerHTML='<option value="">전국</option>'+provinces.map(p=>`<option value="${p}">${p}</option>`).join("");
 }
+
 function fillDistricts(){
- const p=$("province").value;
- const districts=[...new Set(destinations.filter(d=>!p||d.province===p).map(d=>d.district))].sort();
- $("district").innerHTML='<option value="">전체 지역</option>'+districts.map(d=>`<option value="${d}">${d}</option>`).join("");
+ const p = $("province").value;
+
+ const districts = [...new Set(
+  destinations
+   .filter(d => d.province === p && d.district)
+   .map(d => d.district)
+ )].sort();
+
+ const districtField = $("districtField");
+ const townField = $("townField");
+
+ // 시군구가 없는 세종은 시군구 선택창 숨기기
+ districtField.style.display = districts.length ? "" : "none";
+
+ $("district").innerHTML =
+  '<option value="">전체 지역</option>' +
+  districts.map(d => `<option value="${d}">${d}</option>`).join("");
+
+ fillTowns();
 }
+
+function fillTowns(){
+ const p = $("province").value;
+ const district = $("district").value;
+
+ const towns = [...new Set(
+  destinations
+   .filter(d =>
+    d.province === p &&
+    (!district || d.district === district) &&
+    d.town
+   )
+   .map(d => d.town)
+ )].sort();
+
+ $("town").innerHTML =
+  '<option value="">전체 지역</option>' +
+  towns.map(t => `<option value="${t}">${t}</option>`).join("");
+
+ $("townField").style.display = towns.length ? "" : "none";
+}
+
 function setTravelMode(mode){
  travelMode=mode;
 
@@ -543,7 +512,12 @@ $("province").addEventListener("change",()=>{
  fillDistricts();
  clearResult();
 });
-
+ 
+$("district").addEventListener("change",()=>{
+ fillTowns();
+ clearResult();
+});
+ 
 $("district").addEventListener("change",clearResult);
 
 document.querySelectorAll("#styles .style").forEach(btn=>{
@@ -580,13 +554,15 @@ function pick(isRoulette=false){
 
  const province=travelMode==="region"?$("province").value:"";
  const district=travelMode==="region"?$("district").value:"";
+ const town=travelMode==="region"?$("town").value:"";
 
  let pool=destinations.filter(d=>
   (selected==="전체"||d.type===selected)&&
   (selectedSeason==="전체"||d.seasons.includes(selectedSeason))&&
   (!themes.length||themes.some(t=>d.themes.includes(t)))&&
   (!province||d.province===province)&&
-  (!district||d.district===district)
+  (!district||d.district===district)&&
+  (!town||d.town===town)
  );
 
  if(!pool.length){
