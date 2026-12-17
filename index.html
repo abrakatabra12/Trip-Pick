@@ -419,9 +419,7 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
  </button>
 </div>
 
-<div id="kakaoMap"
- style="width:100%; height:300px; margin-top:20px; border-radius:12px;">
-</div>    
+<div id="kakaoMap" style="display:none;"></div>    
     
    </div>
   </div>
@@ -466,6 +464,11 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
   <button type="button" class="btn primary" id="findRouteBtn">
    경로 및 예상 시간 확인
   </button>
+
+  <div id="routeResult" style="display:none; margin-top:24px;">
+ <h3>이동 경로 안내</h3>
+ <div id="routeDetails"></div>
+</div>
  </div>
 </div>
  
@@ -959,6 +962,24 @@ if(!destination){
 console.log("목적지:", destination.name);
 console.log("목적지 주소:", destination.addr1);
 console.log("목적지 좌표:", destination.mapy, destination.mapx);
+ // 경로 결과 영역 표시
+const routeResult = $("routeResult");
+const routeDetails = $("routeDetails");
+
+routeResult.style.display = "block";
+
+const startName = manualStart || "현재 위치";
+const destinationName = destination.name;
+
+routeDetails.innerHTML = `
+ <div style="padding:16px; background:#fff; border-radius:12px; margin-top:12px;">
+  <p><strong>출발지</strong> : ${startName}</p>
+  <p><strong>도착지</strong> : ${destinationName}</p>
+  <p style="color:#888; font-size:13px;">
+   실제 이동 경로와 예상 시간은 다음 단계에서 연결합니다.
+  </p>
+ </div>
+`;
 });
  
 loadTouristData();
