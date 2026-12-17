@@ -1198,9 +1198,16 @@ async function getTrainTimetable(departureStation, arrivalStation, date){
 
  const response = await fetch(url);
 
- if(!response.ok){
-  throw new Error("열차 시간표를 조회하지 못했습니다.");
- }
+const responseText = await response.text();
+
+console.log("열차 API HTTP 상태:", response.status);
+console.log("열차 API 응답 내용:", responseText);
+
+if(!response.ok){
+ throw new Error("열차 시간표를 조회하지 못했습니다.");
+}
+
+const data = JSON.parse(responseText);
 
  const data = await response.json();
 
