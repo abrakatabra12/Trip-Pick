@@ -1213,7 +1213,7 @@ async function getWalkingRoute(start, destination){
  const data = await response.json();
 
  if(data.status === "TOO_FAR_AWAY"){
- throw new Error("걸어서 이동할 수 없는 경로입니다. 다른 이동수단을 선택해 주세요.");
+ throw new Error("걸어서 이동할 수 없는 경로입니다.\n다른 이동수단을 선택해 주세요.");
 }
 
 if(data.status !== "OK" || !data.route?.legs?.length){
