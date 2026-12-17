@@ -444,6 +444,26 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
     <label for="province">시·도 선택</label>
     <select id="province">
      <option value="">전국</option>
+
+     <!-- 랜덤 여행 추천 블록 -->
+<div class="random-recommend-block" id="randomRecommendBlock">
+ <div class="section-head">
+  <h2>어디로 떠나볼까요?</h2>
+  <small>전국에서 새로운 여행지를 무작위로 찾아드려요.</small>
+ </div>
+
+ <button type="button" class="btn primary" id="randomRecommendBtn">
+  ✦ 랜덤 추천받기
+ </button>
+</div>
+
+     <!-- 지역 선택 여행 추천 블록 -->
+<div class="region-recommend-block hidden" id="regionRecommendBlock">
+ <button type="button" class="btn primary" id="regionRecommendBtn">
+  ✦ 여행지 추천받기
+ </button>
+</div>
+     
     </select>
    </div>
    <div class="field" id="districtField">
@@ -468,12 +488,9 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
 </section>
 
  <section class="panel">
-  <div class="section-head"><h2>05. 나만의 여행지를 발견해 보세요.</h2><small>선택한 조건을 바탕으로 추천해요.</small></div>
-  <div class="actions">
-   <button class="btn primary" id="recommend">✦ 여행지 추천받기</button>
-   <button class="btn secondary" id="rouletteBtn">🎲 랜덤 룰렛</button>
-   <button class="btn reset" id="reset">초기화</button>
-  </div>
+<div class="actions">
+ <button class="btn reset" id="reset">초기화</button>
+</div>
   <p class="note">무료 여행 추천 시제품입니다. 등록된 여행지 데이터와 선택 조건을 이용하며 생성형 AI API는 사용하지 않습니다. 여행지 사진은 외부 이미지 제공처에서 불러옵니다.</p>
   <div class="empty" id="empty">선택한 조건에 맞는 여행지가 아직 등록되어 있지 않습니다.<br>다른 지역이나 조건을 선택해 주세요.</div>
   <div class="result" id="result" aria-live="polite">
@@ -709,22 +726,28 @@ function fillTowns(){
 }
 
 function setTravelMode(mode){
- travelMode=mode;
+ travelMode = mode;
 
  document.querySelectorAll(".travel-mode").forEach(btn=>{
-  btn.classList.toggle("active",btn.dataset.mode===mode);
+  btn.classList.toggle("active", btn.dataset.mode === mode);
  });
 
- $("regionOptions").classList.toggle("hidden",mode!=="region");
+ // 지역 선택창 표시
+ $("regionOptions").classList.toggle("hidden", mode !== "region");
 
- if(mode==="random"){
-  $("province").value="";
+ // 랜덤 추천 블록 표시
+ $("randomRecommendBlock").classList.toggle("hidden", mode !== "random");
+
+ // 지역 추천 블록 표시
+ $("regionRecommendBlock").classList.toggle("hidden", mode !== "region");
+
+ if(mode === "random"){
+  $("province").value = "";
   fillDistricts();
  }
 
  clearResult();
 }
-
 document.querySelectorAll(".travel-mode").forEach(btn=>{
  btn.addEventListener("click",()=>{
   setTravelMode(btn.dataset.mode);
@@ -910,12 +933,14 @@ async function startDartPick(){
  window.dartSelectedProvince = "";
 }
  
-$("recommend").addEventListener("click",()=>{
- if(travelMode === "random"){
-  startDartPick();
- }else{
-  pick(false);
- }
+// 랜덤 추천 버튼
+$("randomRecommendBtn").addEventListener("click",()=>{
+ startDartPick();
+});
+
+// 지역 추천 버튼
+$("regionRecommendBtn").addEventListener("click",()=>{
+ pick(false);
 });
  
 // 여행지별 주변 추천 관광지
