@@ -1185,11 +1185,14 @@ async function getWalkingRoute(start, destination){
 
  const data = await response.json();
 
- if(data.status !== "OK" || !data.route?.legs?.length){
-  console.error("도보 경로 응답:", data);
-  throw new Error("조회 가능한 도보 경로가 없습니다.");
- }
+ if(data.status === "TOO_FAR_AWAY"){
+ throw new Error("걸어서 이동할 수 없는 경로입니다. 다른 이동수단을 선택해 주세요.");
+}
 
+if(data.status !== "OK" || !data.route?.legs?.length){
+ console.error("도보 경로 응답:", data);
+ throw new Error("조회 가능한 도보 경로가 없습니다.");
+}
  const leg = data.route.legs[0];
 
  const coordinates = leg.steps.flatMap(step =>
