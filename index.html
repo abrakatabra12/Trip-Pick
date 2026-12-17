@@ -1101,6 +1101,7 @@ function showKakaoMap(item){
  marker.setMap(map);
 }
 
+
 // 자동차 예상 경로 조회
 async function getCarRoute(start, destination){
 
@@ -1110,7 +1111,13 @@ async function getCarRoute(start, destination){
   `${destination.longitude},${destination.latitude}` +
   `?overview=full&geometries=geojson`;
 
- const response = await fetch(url);
+ let response;
+
+ try{
+  response = await fetch(url);
+ }catch(error){
+  throw new Error("자동차 경로를 조회하지 못했습니다.");
+ }
 
  if(!response.ok){
   throw new Error("자동차 경로를 조회하지 못했습니다.");
@@ -1118,8 +1125,8 @@ async function getCarRoute(start, destination){
 
  const data = await response.json();
 
- if(data.code !== "Ok" || !data.routes.length){
-  throw new Error("조회 가능한 자동차 경로가 없습니다.");
+ if(data.code !== "Ok" || !data.routes || !data.routes.length){
+  throw new Error("해당 교통수단으로 여행을 떠날 수 없어요.\n다른 이동수단을 선택해 주세요.");
  }
 
  const route = data.routes[0];
