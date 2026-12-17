@@ -1102,8 +1102,10 @@ function showKakaoMap(item){
 }
 
 
+
 // 자동차 예상 경로 조회
 async function getCarRoute(start, destination){
+
  // 제주도와 육지를 오가는 자동차 이동 차단
  const startIsJeju = isJejuLocation(start.latitude, start.longitude);
  const endIsJeju = isJejuLocation(destination.latitude, destination.longitude);
@@ -1111,16 +1113,6 @@ async function getCarRoute(start, destination){
  if(startIsJeju !== endIsJeju){
   throw new Error("해당 교통수단으로 여행을 떠날 수 없어요.\n다른 이동수단을 선택해 주세요.");
  }
-
-  // 제주도와 육지를 오가는 자동차 이동 차단
- const startIsJeju = isJejuLocation(start.latitude, start.longitude);
- const endIsJeju = isJejuLocation(destination.latitude, destination.longitude);
-
- if(startIsJeju !== endIsJeju){
-  throw new Error("해당 교통수단으로 여행을 떠날 수 없어요.\n다른 이동수단을 선택해 주세요.");
- }
- 
- const url =
 
  const url =
   `https://router.project-osrm.org/route/v1/driving/` +
@@ -1147,9 +1139,6 @@ async function getCarRoute(start, destination){
  }
 
  const route = data.routes[0];
-console.log("자동차 경로 좌표 개수:", route.geometry.coordinates.length);
-console.log("자동차 경로 시작 좌표:", route.geometry.coordinates[0]);
-console.log("자동차 경로 도착 좌표:", route.geometry.coordinates.at(-1));
 
  return {
   distance: route.distance,
