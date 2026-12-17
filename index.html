@@ -1147,12 +1147,15 @@ async function getWalkingRoute(start, destination){
  const response = await fetch(url);
 
  if(!response.ok){
+  const errorText = await response.text();
+  console.error("도보 경로 오류:", response.status, errorText);
   throw new Error("도보 경로를 조회하지 못했습니다.");
  }
 
  const data = await response.json();
 
  if(data.status !== "OK" || !data.route?.legs?.length){
+  console.error("도보 경로 응답:", data);
   throw new Error("조회 가능한 도보 경로가 없습니다.");
  }
 
