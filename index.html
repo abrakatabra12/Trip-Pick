@@ -584,12 +584,13 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
 
   <div class="field">
    <label for="transportMode">이동수단</label>
-   <select id="transportMode">
-    <option value="driving">자동차</option>
-    <option value="ktx">KTX·기차</option>
-    <option value="bus">고속·시외버스</option>
-    <option value="public">대중교통</option>
-   </select>
+  <select id="transportMode">
+ <option value="driving">자동차</option>
+ <option value="public">대중교통</option>  
+ <option value="walking">도보</option>
+ <option value="ktx">KTX·기차</option>
+ <option value="bus">고속·시외버스</option>
+</select>
   </div>
 
   <button type="button" class="btn primary" id="findRouteBtn">
