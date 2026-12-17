@@ -764,6 +764,38 @@ $("reset").addEventListener("click",()=>{
 });
 
 
+// 이동 방법 팝업 열기
+$("movementBtn").addEventListener("click",()=>{
+ $("movementModal").style.display="flex";
+});
+
+// 팝업 닫기 버튼
+$("closeMovementModal").addEventListener("click",()=>{
+ $("movementModal").style.display="none";
+});
+
+// 팝업 바깥쪽 클릭 시 닫기
+$("movementModal").addEventListener("click",(e)=>{
+ if(e.target === $("movementModal")){
+  $("movementModal").style.display="none";
+ }
+});
+
+// 현재 위치 선택
+$("currentLocationBtn").addEventListener("click",()=>{
+ $("currentLocationBtn").classList.add("active");
+ $("manualLocationBtn").classList.remove("active");
+ $("startLocation").style.display="none";
+});
+
+// 직접 입력 선택
+$("manualLocationBtn").addEventListener("click",()=>{
+ $("manualLocationBtn").classList.add("active");
+ $("currentLocationBtn").classList.remove("active");
+ $("startLocation").style.display="block";
+});
+
+ 
 loadTouristData();
 </script>
 </body>
