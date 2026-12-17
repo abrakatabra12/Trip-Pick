@@ -1104,6 +1104,15 @@ function showKakaoMap(item){
 
 // 자동차 예상 경로 조회
 async function getCarRoute(start, destination){
+ // 제주도와 육지를 오가는 자동차 이동 차단
+ const startIsJeju = isJejuLocation(start.latitude, start.longitude);
+ const endIsJeju = isJejuLocation(destination.latitude, destination.longitude);
+
+ if(startIsJeju !== endIsJeju){
+  throw new Error("해당 교통수단으로 여행을 떠날 수 없어요.\n다른 이동수단을 선택해 주세요.");
+ }
+
+ const url =
 
  const url =
   `https://router.project-osrm.org/route/v1/driving/` +
@@ -1140,6 +1149,22 @@ console.log("자동차 경로 도착 좌표:", route.geometry.coordinates.at(-1)
   coordinates: route.geometry.coordinates
  };
 }
+
+ // 제주도 지역인지 확인
+function isJejuLocation(latitude, longitude){
+
+ return (
+  latitude >= 33.1 &&
+  latitude <= 33.7 &&
+  longitude >= 126.1 &&
+  longitude <= 126.95
+ );
+}
+
+// 자동차 예상 경로 조회
+async function getCarRoute(start, destination){
+
+ // 기존 자동차 경로 코드 그대로 유지
 
 // 두 좌표 사이의 직선거리 계산 (km)
 function getStraightDistance(start, destination){
