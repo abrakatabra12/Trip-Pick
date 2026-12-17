@@ -1147,6 +1147,77 @@ async function getCarRoute(start, destination){
  };
 }
 
+ 
+// 주변 기차역 검색
+async function getNearbyStations(location){
+
+ const url = new URL(
+  "https://trip-pick-route.a01090768948.workers.dev/"
+ );
+
+ url.searchParams.set("mode", "nearbyStations");
+ url.searchParams.set("x", location.longitude);
+ url.searchParams.set("y", location.latitude);
+
+ let response;
+
+ try{
+  response = await fetch(url);
+ }catch(error){
+  throw new Error("주변 기차역을 검색하지 못했습니다.");
+ }
+
+ if(!response.ok){
+  throw new Error("주변 기차역을 검색하지 못했습니다.");
+ }
+
+ const data = await response.json();
+
+ if(!data.stations || !data.stations.length){
+  throw new Error("주변에 이용할 수 있는 기차역이 없습니다.");
+ }
+
+ return data.stations;
+}
+
+ 
+ // 열차 시간표 조회
+async function getTrainTimetable(departureStation, arrivalStation, date){
+
+ const url = new URL(
+  "https://trip-pick-route.a01090768948.workers.dev/"
+ );
+
+ url.searchParams.set("mode", "train");
+ url.searchParams.set("type", "timetable");
+ url.searchParams.set("pageNo", "1");
+ url.searchParams.set("numOfRows", "100");
+ url.searchParams.set("depPlaceId", departureStation.nodeid);
+ url.searchParams.set("arrPlaceId", arrivalStation.nodeid);
+ url.searchParams.set("depPlandTime", date);
+
+ const response = await fetch(url);
+
+ if(!response.ok){
+  throw new Error("열차 시간표를 조회하지 못했습니다.");
+ }
+
+ const data = await response.json();
+
+ if(data.response?.header?.resultCode !== "00"){
+  throw new Error("열차 시간표 조회에 실패했습니다.");
+ }
+
+ const items = data.response?.body?.items?.item;
+
+ if(!items){
+  throw new Error("해당 날짜에 운행하는 열차가 없습니다.");
+ }
+
+ return Array.isArray(items) ? items : [items];
+}
+
+
  // 제주도 지역인지 확인
 function isJejuLocation(latitude, longitude){
 
@@ -1373,13 +1444,86 @@ $("findRouteBtn").addEventListener("click",async ()=>{
 
   let route;
 
+
 if(transport === "driving"){
  route = await getCarRoute(start,end);
+
 }else if(transport === "walking"){
  route = await getWalkingRoute(start,end);
+
+}else if(transport === "ktx"){
+
+ const departureStations = await getNearbyStations(start);
+ const arrivalStations = await getNearbyStations(end);
+
+ const departureStation = departureStations[0];
+ const arrivalStation = arrivalStations[0];
+
+ const today = new Date();
+ const date =
+  today.getFullYear() +
+  String(today.getMonth()+1).padStart(2,"0") +
+  String(today.getDate()).padStart(2,"0");
+
+ const trains = await getTrainTimetable(
+  departureStation,
+  arrivalStation,
+  date
+ );
+
+ console.log("출발역:", departureStation);
+ console.log("도착역:", arrivalStation);
+ console.log("열차 시간표:", trains);
+
 }else{
  throw new Error("아직 지원하지 않는 이동수단입니다.");
 }
+
+ 
+  // KTX·기차 시간표 표시
+  if(transport === "ktx"){
+
+   const formatTrainTime = value => {
+    const time = String(value);
+
+    return (
+     time.slice(8,10) + ":" +
+     time.slice(10,12)
+    );
+   };
+
+   const formatFare = value => {
+    return Number(value).toLocaleString("ko-KR") + "원";
+   };
+
+   routeDetails.innerHTML = `
+    <div style="padding:16px; background:#fff; border-radius:12px; margin-top:12px;">
+     <h3 style="margin-bottom:14px;">열차 시간표</h3>
+
+     <p><strong>출발역</strong> : ${departureStation.name}</p>
+     <p><strong>도착역</strong> : ${arrivalStation.name}</p>
+
+     <div style="margin-top:18px;">
+      ${trains.map(train => `
+       <div style="padding:14px; border:1px solid #eee; border-radius:10px; margin-bottom:10px;">
+        <p><strong>${train.traingradename}</strong></p>
+        <p>
+         ${formatTrainTime(train.depplandtime)}
+         →
+         ${formatTrainTime(train.arrplandtime)}
+        </p>
+        <p>열차번호 : ${train.trainno}</p>
+        <p>성인 운임 : ${formatFare(train.adultcharge)}</p>
+       </div>
+      `).join("")}
+     </div>
+    </div>
+   `;
+
+   return;
+  }
+
+  // 자동차·도보 경로 정보 표시
   const distance = (route.distance / 1000).toFixed(1);
   const totalMinutes = Math.round(route.duration / 60);
   const hours = Math.floor(totalMinutes / 60);
@@ -1408,13 +1552,14 @@ if(transport === "driving"){
 
   const guidanceButton = document.getElementById("startKakaoGuidance");
 
-guidanceButton.addEventListener("click",()=>{
- const kakaoUrl =
-  `kakaomap://route?sp=${start.latitude},${start.longitude}` +
-  `&ep=${end.latitude},${end.longitude}&by=car`;
+  guidanceButton.addEventListener("click",()=>{
+   const kakaoUrl =
+    `kakaomap://route?sp=${start.latitude},${start.longitude}` +
+    `&ep=${end.latitude},${end.longitude}&by=car`;
 
- window.location.href = kakaoUrl;
-});
+   window.location.href = kakaoUrl;
+  });
+
   
   routeMap.style.display = "block";
 
