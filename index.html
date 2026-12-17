@@ -723,11 +723,11 @@ function renderNearby(name) {
  const list = $("nearbyList");
  const places = nearbyData[name];
 
- if (!places) {
+if (!places) {
   list.innerHTML =
-   '<p class="note">이 여행지의 주변 관광지 정보는 준비 중입니다.</p>';
+   '<p class="note" style="white-space:nowrap;">이 여행지의 주변 관광지 정보는 준비 중입니다.</p>';
   return;
- }
+}
 
  list.innerHTML = places.map(place => `
   <div class="nearby-card">
