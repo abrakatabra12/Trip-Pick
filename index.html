@@ -1177,7 +1177,7 @@ async function getWalkingRoute(start, destination){
  }catch(e){}
 
  if(errorData.code === "DistanceExceeded"){
-  throw new Error("걸어서 이동할 수 없는 경로입니다. 다른 이동수단을 선택해 주세요.");
+ throw new Error("걸어서 이동할 수 없는 경로입니다.\n다른 이동수단을 선택해 주세요.");
  }
 
  throw new Error("도보 경로를 조회하지 못했습니다.");
