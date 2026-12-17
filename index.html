@@ -218,16 +218,6 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
 </header>
 
 <main>
- <section class="panel">
-  <div class="section-head"><h2>01. 언제 떠나고 싶으신가요?</h2><small>계절에 어울리는 여행지를 골라드려요.</small></div>
-  <div class="styles" id="seasons">
-   <button class="style active" data-value="전체"><span class="emoji">🗓️</span><b>전체 계절</b><span>계절 상관없이</span></button>
-   <button class="style" data-value="봄"><span class="emoji">🌸</span><b>봄</b><span>꽃구경 · 산책</span></button>
-   <button class="style" data-value="여름"><span class="emoji">☀️</span><b>여름</b><span>바다 · 계곡</span></button>
-   <button class="style" data-value="가을"><span class="emoji">🍁</span><b>가을</b><span>단풍 · 드라이브</span></button>
-   <button class="style" data-value="겨울"><span class="emoji">❄️</span><b>겨울</b><span>설경 · 겨울 바다</span></button>
-  </div>
- </section>
 
  <section class="panel">
   <div class="section-head"><h2>02. 어떤 여행을 원하시나요?</h2><small>여행 유형을 선택해 주세요.</small></div>
@@ -398,7 +388,6 @@ destinations = data.map(item => {
     province: item.province || "지역 미상",
     district: item.district || "",
     town: item.town || "",
-    seasons: ["봄","여름","가을","겨울"],
     themes: classifyThemes(item.title || ""),
     desc: address
       ? address + "에 위치한 관광지입니다."
@@ -432,8 +421,7 @@ let selected="전체";
 let travelMode="random";
 let last=null;
 let shown={};
-let selectedSeason="전체";
-
+ 
 const $=id=>document.getElementById(id);
 const selectedThemes=()=>[...document.querySelectorAll(".theme.active")].map(b=>b.dataset.value);
 
@@ -520,22 +508,6 @@ $("district").addEventListener("change",()=>{
  
 $("district").addEventListener("change",clearResult);
 
-document.querySelectorAll("#styles .style").forEach(btn=>{
- btn.addEventListener("click",()=>{
-  selected=btn.dataset.value;
-  document.querySelectorAll("#styles .style").forEach(b=>{
-   b.classList.toggle("active",b===btn);
-  });
-  clearResult();
- });
-});
-document.querySelectorAll("#seasons .style").forEach(btn=>{
- btn.addEventListener("click",()=>{
-  selectedSeason=btn.dataset.value;
-  document.querySelectorAll("#seasons .style").forEach(b=>b.classList.toggle("active",b===btn));
-  clearResult();
- });
-});
 document.querySelectorAll(".theme").forEach(btn=>{
  btn.addEventListener("click",()=>{
   btn.classList.toggle("active");clearResult();
@@ -558,7 +530,6 @@ function pick(isRoulette=false){
 
  let pool=destinations.filter(d=>
   (selected==="전체"||d.type===selected)&&
-  (selectedSeason==="전체"||d.seasons.includes(selectedSeason))&&
   (!themes.length||themes.some(t=>d.themes.includes(t)))&&
   (!province||d.province===province)&&
   (!district||d.district===district)&&
@@ -571,9 +542,9 @@ function pick(isRoulette=false){
   return;
  }
 
- const key=JSON.stringify([
-  travelMode,selected,selectedSeason,themes,province,district
- ]);
+const key=JSON.stringify([
+  travelMode,selected,themes,province,district,town
+]);
 
  if(!shown[key])shown[key]=[];
 
@@ -710,7 +681,6 @@ $("rouletteBtn").addEventListener("click",()=>pick(true));
 
 $("reset").addEventListener("click",()=>{
  selected="전체";
- selectedSeason="전체";
 
  document.querySelectorAll("#styles .style").forEach(b=>{
   b.classList.toggle("active",b.dataset.value==="전체");
