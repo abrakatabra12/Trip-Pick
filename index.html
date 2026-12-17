@@ -861,6 +861,17 @@ $("currentLocationBtn").addEventListener("click",()=>{
  $("currentLocationBtn").classList.add("active");
  $("manualLocationBtn").classList.remove("active");
  $("startLocation").style.display="none";
+
+ navigator.geolocation.getCurrentPosition(
+  (position)=>{
+   window.currentLatitude = position.coords.latitude;
+   window.currentLongitude = position.coords.longitude;
+   alert("현재 위치를 확인했습니다.");
+  },
+  (error)=>{
+   alert("현재 위치를 가져오지 못했습니다. 위치 권한을 확인해 주세요.");
+  }
+ );
 });
 
 // 직접 입력 선택
