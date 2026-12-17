@@ -1423,6 +1423,8 @@ guidanceButton.addEventListener("click",()=>{
 
  }catch(error){
   console.error("경로 조회 오류:",error);
+  console.log("오류 메시지:", JSON.stringify(error.message));
+
   routeDetails.innerHTML =
    `<p style="color:#b00020; white-space:pre-line;">${error.message}</p>`;
  }
