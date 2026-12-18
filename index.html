@@ -1566,15 +1566,10 @@ async function fetchResolvedBusTerminals(location, label="위치"){
       const data = await requestBusApi(type,"terminals",{terminalNm,pageNo:1,numOfRows:100});
       const raw = data.response?.body?.items?.item;
       const items = Array.isArray(raw) ? raw : raw ? [raw] : [];
-      const targets=names.map(normalizeTerminalName).filter(name=>name.length>=2);
-      const found = items.filter(item=>{
-       const name=normalizeTerminalName(item.terminalNm);
-       if(!name) return false;
-       return targets.some(target=>
-        target===name ||
-        (Math.min(target.length,name.length)>=3 && (target.includes(name) || name.includes(target)))
-       );
-      });
+      // TAGO의 터미널명 검색은 명칭 표기가 카카오 장소명과 다를 수 있으므로
+      // 응답 결과를 다시 엄격한 문자열 비교로 걸러내지 않습니다.
+      // 검색어는 카카오에서 실제로 찾은 주변 터미널명으로 제한하고, 중복은 터미널 ID로 제거합니다.
+      const found = items.filter(item=>item && item.terminalId && item.terminalNm);
       found.forEach(item=>{
        if(!item.terminalId || !item.terminalNm) return;
        const key = type + ":" + item.terminalId;
