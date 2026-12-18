@@ -1672,13 +1672,35 @@ async function searchBusTerminalsByName(query,onUpdate=()=>{}){
  if(!results.length && errors.length===total){
   throw new Error("고속·시외 터미널 검색에 실패했습니다. ("+errors.slice(0,3).join(" / ")+")");
  }
- return results;
+
+ // 같은 터미널이 고속·시외 API 및 명칭 변형 검색에서 반복 반환되면 선택지 하나로 묶습니다.
+ const grouped=new Map();
+ results.forEach(item=>{
+  const nameKey=normalizeTerminalName(item.terminalNm);
+  const cityKey=String(item.cityName || "").replace(/\\s/g,"");
+  const key=nameKey+"|"+cityKey;
+  if(!grouped.has(key)){
+   grouped.set(key,{...item,variants:[item],types:new Set([item.type])});
+  }else{
+   const group=grouped.get(key);
+   if(!group.variants.some(v=>v.type===item.type && v.terminalId===item.terminalId)){
+    group.variants.push(item);
+   }
+   group.types.add(item.type);
+  }
+ });
+ return [...grouped.values()].map(group=>({
+  ...group,
+  type:group.variants[0].type,
+  terminalId:group.variants[0].terminalId,
+  typeLabel:[...group.types].map(type=>type==="express"?"고속":"시외").join("·")
+ }));
 }
 
 function setManualBusTerminalOptions(selectId, terminals, placeholder){
  const select=$(selectId);
  select._terminalItems=terminals;
- select.innerHTML="<option value=\"\">"+placeholder+"</option>"+terminals.map((item,index)=>"<option value=\""+index+"\">"+item.terminalNm+" ("+(item.type==="express"?"고속":"시외")+")"+(item.cityName?" · "+item.cityName:"")+"</option>").join("");
+ select.innerHTML="<option value=\"\">"+placeholder+"</option>"+terminals.map((item,index)=>"<option value=\""+index+"\">"+item.terminalNm+" ("+(item.typeLabel || (item.type==="express"?"고속":"시외"))+")"+(item.cityName?" · "+item.cityName:"")+"</option>").join("");
 }
 
 function getSelectedManualBusTerminal(selectId){
@@ -1737,8 +1759,8 @@ async function runManualBusTerminalSearch(side){
 // 실제 TAGO 응답에 존재하는 출발·도착 터미널 조합만 시간표 조회
 async function findBusSchedules(start,end,manualDeparture=null,manualArrival=null){
  console.log("[버스 경로] 출발 좌표:",start,"도착 좌표:",end);
- const depTerminals=manualDeparture?[manualDeparture]:await resolveBusTerminals(start,"출발지");
- const arrTerminals=manualArrival?[manualArrival]:await resolveBusTerminals(end,"도착지");
+ const depTerminals=manualDeparture?(manualDeparture.variants || [manualDeparture]):await resolveBusTerminals(start,"출발지");
+ const arrTerminals=manualArrival?(manualArrival.variants || [manualArrival]):await resolveBusTerminals(end,"도착지");
  const kst=getKstDateTimeParts();
  const date=kst.year+kst.month+kst.day;
  const cutoffDate=new Date(Date.UTC(
