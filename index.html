@@ -1290,20 +1290,66 @@ $("applyManualStationsBtn").addEventListener("click",()=>{
 });
 
 
-function getLastMileGuidanceHtml(stationName,destination){
- const origin = encodeURIComponent(stationName + "역");
- const target = encodeURIComponent(destination.name + "," + destination.mapy + "," + destination.mapx);
- const transitUrl = "https://www.google.com/maps/dir/?api=1&origin=" + origin + "&destination=" + target + "&travelmode=transit";
- const drivingUrl = "https://www.google.com/maps/dir/?api=1&origin=" + origin + "&destination=" + target + "&travelmode=driving";
- return `
-  <div style="margin-top:14px;padding:14px;background:#fbf7f6;border:1px solid #ead6da;border-radius:10px;">
-   <strong style="color:#713541;">열차 도착 후 여행지까지</strong>
-   <p style="font-size:13px;color:#66585a;margin:6px 0 12px;">${stationName}에서 ${destination.name}까지 이동 경로를 확인하세요.</p>
-   <div style="display:flex;gap:8px;flex-wrap:wrap;">
-    <a href="${transitUrl}" target="_blank" rel="noopener" style="flex:1;text-align:center;padding:10px;border-radius:8px;background:#713541;color:white;text-decoration:none;">대중교통 길찾기</a>
-    <a href="${drivingUrl}" target="_blank" rel="noopener" style="flex:1;text-align:center;padding:10px;border-radius:8px;border:1px solid #713541;color:#713541;text-decoration:none;">자동차 길찾기</a>
-   </div>
-  </div>`;
+async function getLastMileGuidanceHtml(arrivalStation,destination){
+ const stationName = arrivalStation.name || arrivalStation.nodename || "";
+ const stationSearchName = stationName.endsWith("역")
+  ? stationName
+  : stationName + "역";
+
+ const endLat = Number(destination.mapy);
+ const endLon = Number(destination.mapx);
+
+ if(!stationName || !Number.isFinite(endLat) || !Number.isFinite(endLon)){
+  console.warn("카카오맵 길찾기 목적지 좌표 확인 실패:",arrivalStation,destination);
+  return `
+   <p style="margin-top:14px;color:#b00020;font-size:13px;">
+    길찾기에 필요한 여행지 위치 정보를 확인할 수 없습니다.
+   </p>`;
+ }
+
+ try{
+  // 카카오 지오코더로 실제 도착역 좌표 조회
+  const startCoords = await getLocationCoordinates(stationSearchName);
+
+  const start =
+   `${encodeURIComponent(stationName)},${startCoords.latitude},${startCoords.longitude}`;
+
+  const end =
+   `${encodeURIComponent(destination.name)},${endLat},${endLon}`;
+
+  const transitUrl =
+   `https://map.kakao.com/link/by/traffic/${start}/${end}`;
+
+  const drivingUrl =
+   `https://map.kakao.com/link/by/car/${start}/${end}`;
+
+  return `
+   <div style="margin-top:14px;padding:14px;background:#fbf7f6;border:1px solid #ead6da;border-radius:10px;">
+    <strong style="color:#713541;">열차 도착 후 여행지까지</strong>
+    <p style="font-size:13px;color:#66585a;margin:6px 0 12px;">
+     ${stationName}에서 ${destination.name}까지 이동 경로를 확인하세요.
+    </p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+     <a href="${transitUrl}" target="_blank" rel="noopener"
+        style="flex:1;text-align:center;padding:10px;border-radius:8px;background:#713541;color:white;text-decoration:none;">
+      대중교통 길찾기
+     </a>
+     <a href="${drivingUrl}" target="_blank" rel="noopener"
+        style="flex:1;text-align:center;padding:10px;border-radius:8px;border:1px solid #713541;color:#713541;text-decoration:none;">
+      자동차 길찾기
+     </a>
+    </div>
+   </div>`;
+ }catch(error){
+  console.warn("도착역 좌표 조회 실패:",stationName,error);
+  return `
+   <div style="margin-top:14px;padding:14px;background:#fbf7f6;border:1px solid #ead6da;border-radius:10px;">
+    <strong style="color:#713541;">열차 도착 후 여행지까지</strong>
+    <p style="font-size:13px;color:#66585a;margin:6px 0 0;">
+     ${stationName}의 위치를 확인하지 못해 길찾기 링크를 만들지 못했습니다.
+    </p>
+   </div>`;
+ }
 }
 
 // 주변 기차역 검색
@@ -1892,6 +1938,7 @@ if(transport === "driving"){
    };
 
    if(transferRoutes.length){
+    const lastMileHtml = await getLastMileGuidanceHtml(transferRoutes[0].arrival,destination);
     const formatTrainTime = value => {
      const time = String(value);
      return time.slice(8,10) + ":" + time.slice(10,12);
@@ -1915,12 +1962,14 @@ if(transport === "driving"){
         <p><strong>예상 운임 합계</strong> : ${formatFare(item.totalFare)}</p>
        </div>
       `).join("")}
-      ${getLastMileGuidanceHtml(transferRoutes[0].arrival.name,destination)}
+      ${lastMileHtml}
       <p style="font-size:12px;color:#888;line-height:1.6;margin-top:14px;">환승 대기시간은 시간표 기준 계산값입니다. 실제 승강장 이동 및 열차 지연 여부를 확인해 주세요.</p>
      </div>
     `;
     return;
    }
+
+   const lastMileHtml = await getLastMileGuidanceHtml(arrivalStation,destination);
 
    routeDetails.innerHTML = `
     <div style="padding:16px; background:#fff; border-radius:12px; margin-top:12px;">
@@ -1947,7 +1996,7 @@ if(transport === "driving"){
        </div>
       `).join("")}
      </div>
-     ${getLastMileGuidanceHtml(arrivalStation.name,destination)}
+     ${lastMileHtml}
     </div>
    `;
 
