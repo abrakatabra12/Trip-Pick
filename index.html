@@ -300,6 +300,22 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
  font-size: 14px;
 }
 
+/* 선택한 여행지 요약은 팝업을 스크롤해도 상단에 고정 */
+#movementModal .modal-content {
+ display: flex;
+ flex-direction: column;
+}
+
+#movementModal #selectedDestinationSummary {
+ position: sticky !important;
+ top: 0 !important;
+ z-index: 30 !important;
+ flex-shrink: 0;
+ align-self: stretch;
+ background: #f5e9eb;
+ box-shadow: 0 5px 12px rgba(65,35,40,0.10);
+}
+
 .modal-content .field + .field {
  margin-top: 18px;
 }
@@ -1183,25 +1199,36 @@ async function getTrainApiList(params){
  url.searchParams.set("mode","train");
  Object.entries(params).forEach(([key,value])=>url.searchParams.set(key,value));
  const response = await fetch(url);
- if(!response.ok) throw new Error("기차역 목록을 불러오지 못했습니다.");
+ if(!response.ok) throw new Error("기차역 목록을 불러오지 못했습니다. (HTTP "+response.status+")");
  const data = await response.json();
- if(data.response?.header?.resultCode !== "00"){
-  throw new Error(data.response?.header?.resultMsg || "기차역 목록을 불러오지 못했습니다.");
+ const payload = data.response || data;
+ const header = payload.header || data.header;
+ if(header?.resultCode && String(header.resultCode) !== "00"){
+  throw new Error(header.resultMsg || "기차역 목록을 불러오지 못했습니다.");
  }
- const items = data.response?.body?.items?.item || [];
- return Array.isArray(items) ? items : [items];
+ const body = payload.body || data.body || {};
+ const rawItems = body.items?.item ?? body.items ?? payload.items?.item ?? payload.items ?? data.items?.item ?? data.items ?? [];
+ if(rawItems == null) return [];
+ return Array.isArray(rawItems) ? rawItems : [rawItems];
 }
 
 async function loadManualStationCities(){
  const selectIds = ["manualDepartureCity","manualArrivalCity"];
  const cities = await getTrainApiList({type:"city",pageNo:"1",numOfRows:"100"});
+ const normalized = cities.map(city=>({
+  code:city.citycode ?? city.cityCode ?? city.city_code ?? city.areacode ?? city.code,
+  name:city.cityname ?? city.cityName ?? city.city_name ?? city.areaname ?? city.name
+ })).filter(city=>city.code != null && city.name);
+ if(!normalized.length){
+  throw new Error("지역 목록 응답은 받았지만 지역 코드와 이름을 확인하지 못했습니다.");
+ }
  selectIds.forEach(id=>{
   const select = $(id);
   select.innerHTML = '<option value="">지역을 선택하세요</option>';
-  cities.forEach(city=>{
+  normalized.forEach(city=>{
    const option = document.createElement("option");
-   option.value = city.citycode;
-   option.textContent = city.cityname;
+   option.value = city.code;
+   option.textContent = city.name;
    select.appendChild(option);
   });
  });
@@ -1213,13 +1240,18 @@ async function loadManualStationOptions(citySelectId, stationSelectId){
  stationSelect.innerHTML = '<option value="">역을 선택하세요</option>';
  if(!cityCode) return;
  const stations = await getTrainApiList({type:"stations",cityCode,pageNo:"1",numOfRows:"500"});
- stations.forEach(station=>{
+ const normalized = stations.map(station=>({
+  id:station.nodeid ?? station.nodeId ?? station.node_id,
+  name:station.nodename ?? station.nodeName ?? station.node_name
+ })).filter(station=>station.id != null && station.name);
+ normalized.forEach(station=>{
   const option = document.createElement("option");
-  option.value = station.nodeid;
-  option.textContent = station.nodename;
-  option.dataset.name = station.nodename;
+  option.value = station.id;
+  option.textContent = station.name;
+  option.dataset.name = station.name;
   stationSelect.appendChild(option);
  });
+ if(!normalized.length) throw new Error("선택한 지역의 역 목록을 확인하지 못했습니다.");
 }
 
 $("manualDepartureCity").addEventListener("change",()=>loadManualStationOptions("manualDepartureCity","manualDepartureStation").catch(error=>alert(error.message)));
