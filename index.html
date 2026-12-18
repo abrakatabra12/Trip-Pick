@@ -567,6 +567,12 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
   <h2>어떻게 이동할까요?</h2>
   <p>출발지와 이동수단을 선택해 주세요.</p>
 
+  <div id="selectedDestinationSummary" style="position:sticky;top:0;z-index:5;padding:12px 14px;margin:14px 0 18px;background:#f5e9eb;border:1px solid #ead6da;border-radius:12px;">
+   <div style="font-size:12px;color:#8e4a57;margin-bottom:4px;">선택한 여행지</div>
+   <strong id="selectedDestinationName" style="display:block;color:#713541;font-size:16px;">여행지를 먼저 추천받아 주세요.</strong>
+   <span id="selectedDestinationRegion" style="display:block;color:#777;font-size:12px;margin-top:3px;"></span>
+  </div>
+
   <div class="field">
    <label>출발지 설정</label>
    <div class="travel-modes">
@@ -1383,8 +1389,22 @@ function getLocationCoordinates(address){
  });
 }
  
+// 선택된 여행지를 이동 방법 팝업에 계속 표시
+function updateSelectedDestinationSummary(){
+ const destination = window.selectedDestination;
+
+ $("selectedDestinationName").textContent =
+  destination ? destination.name : "여행지를 먼저 추천받아 주세요.";
+
+ $("selectedDestinationRegion").textContent =
+  destination
+   ? [destination.province,destination.district].filter(Boolean).join(" ")
+   : "";
+}
+
 // 이동 방법 팝업 열기
 $("movementBtn").addEventListener("click",()=>{
+ updateSelectedDestinationSummary();
  $("movementModal").style.display="flex";
 });
 
