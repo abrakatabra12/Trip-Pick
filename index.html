@@ -637,12 +637,18 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
 
   <div id="manualStationPanel" style="display:none;margin-top:18px;padding:16px;background:#f5e9eb;border:1px solid #ead6da;border-radius:12px;">
    <strong style="display:block;color:#713541;margin-bottom:6px;">주변 기차역을 찾지 못했습니다.</strong>
-   <p style="font-size:13px;color:#66585a;margin:0 0 14px;">출발 지역과 역만 선택해 주세요. 도착역은 선택한 여행지에서 가장 가까운 역을 자동으로 찾습니다.</p>
+   <p style="font-size:13px;color:#66585a;margin:0 0 14px;">출발역을 선택하면 여행지 주변 도착역은 자동으로 찾습니다. 도착역 검색까지 실패한 경우에만 도착역을 직접 선택할 수 있습니다.</p>
    <div class="field">
     <label for="manualDepartureCity">출발 지역</label>
     <select id="manualDepartureCity"></select>
     <label for="manualDepartureStation" style="display:block;margin-top:8px;">출발역</label>
     <select id="manualDepartureStation"></select>
+    <div id="manualArrivalFallback" style="display:none;margin-top:14px;">
+     <label for="manualArrivalCity">도착 지역</label>
+     <select id="manualArrivalCity"></select>
+     <label for="manualArrivalStation" style="display:block;margin-top:8px;">도착역</label>
+     <select id="manualArrivalStation"></select>
+    </div>
    </div>
     <button type="button" class="btn primary" id="applyManualStationsBtn" style="margin-top:16px;">선택한 역으로 열차 조회</button>
   </div>
@@ -1229,7 +1235,7 @@ async function getTrainApiList(params){
 }
 
 async function loadManualStationCities(){
- const selectIds = ["manualDepartureCity"];
+ const selectIds = ["manualDepartureCity","manualArrivalCity"];
  const cities = await getTrainApiList({type:"city",pageNo:"1",numOfRows:"100"});
  const normalized = cities.map(city=>({
   code:city.citycode ?? city.cityCode ?? city.city_code ?? city.areacode ?? city.code,
@@ -1275,21 +1281,27 @@ $("editManualStationsBtn").addEventListener("click",()=>{
 });
 
 $("manualDepartureCity").addEventListener("change",()=>loadManualStationOptions("manualDepartureCity","manualDepartureStation").catch(error=>alert(error.message)));
+$("manualArrivalCity").addEventListener("change",()=>loadManualStationOptions("manualArrivalCity","manualArrivalStation").catch(error=>alert(error.message)));
 
 
 $("applyManualStationsBtn").addEventListener("click",()=>{
  const dep = $("manualDepartureStation");
- if(!dep.value){
-  alert("출발역을 선택해 주세요.");
-  return;
- }
+ const arr = $("manualArrivalStation");
+ if(!dep.value){ alert("출발역을 선택해 주세요."); return; }
  window.manualKtxDepartureStation = {nodeid:dep.value,nodename:dep.selectedOptions[0].dataset.name};
- window.manualKtxArrivalStation = null;
- $("manualStationSummaryText").innerHTML = "<strong>선택한 출발역</strong> : " + window.manualKtxDepartureStation.nodename + "<br><strong>도착역</strong> : 여행지 주변 역 자동 검색";
+ if($("manualArrivalFallback").style.display !== "none"){
+  if(!arr.value){ alert("도착역을 선택해 주세요."); return; }
+  window.manualKtxArrivalStation = {nodeid:arr.value,nodename:arr.selectedOptions[0].dataset.name};
+ }else{
+  window.manualKtxArrivalStation = null;
+ }
+ $("manualStationSummaryText").innerHTML = "<strong>선택한 출발역</strong> : " + window.manualKtxDepartureStation.nodename +
+  "<br><strong>도착역</strong> : " + (window.manualKtxArrivalStation ? window.manualKtxArrivalStation.nodename : "여행지 주변 역 자동 검색");
  $("manualStationSummary").style.display = "block";
  $("manualStationPanel").style.display = "none";
  $("findRouteBtn").click();
 });
+
 
 function getLastMileGuidanceHtml(stationName,destination){
  const origin = encodeURIComponent(stationName + "역");
@@ -1708,13 +1720,18 @@ if(transport === "driving"){
  let departureStations = window.manualKtxDepartureStation
   ? [window.manualKtxDepartureStation]
   : await getNearbyStations(start).catch(()=>[]);
- let arrivalStations = await getNearbyStations(end).catch(()=>[]);
+ let arrivalStations = window.manualKtxArrivalStation
+  ? [window.manualKtxArrivalStation]
+  : await getNearbyStations(end).catch(()=>[]);
  // 목적지와 가장 가까운 역 한 곳을 도착역으로 사용
  arrivalStations = arrivalStations.length ? [arrivalStations[0]] : [];
 
  if(!departureStations.length || !arrivalStations.length){
-  routeDetails.innerHTML = '<p style="color:#8e4a57;">주변 기차역을 자동으로 찾지 못했습니다. 아래에서 출발역과 도착역을 직접 선택해 주세요.</p>';
+  routeDetails.innerHTML = '<p style="color:#8e4a57;">' +
+   (!departureStations.length ? '출발역을 찾지 못했습니다. 출발역을 선택해 주세요.' : '여행지 주변 도착역을 찾지 못했습니다. 도착역을 직접 선택해 주세요.') +
+   '</p>';
   $("manualStationPanel").style.display = "block";
+  $("manualArrivalFallback").style.display = arrivalStations.length ? "none" : "block";
   if(!$("manualDepartureCity").options.length){
    try{
     await loadManualStationCities();
@@ -1724,7 +1741,6 @@ if(transport === "driving"){
   }
   return;
  }
-
  $("manualStationPanel").style.display = "none";
 
  // 한국 시간(KST)을 기준으로 현재 시각과 조회 날짜 계산
