@@ -1499,7 +1499,16 @@ async function findBusSchedules(start,end){
  }
  const kst=getKstDateTimeParts();
  const date=kst.year+kst.month+kst.day;
- const cutoff=date+String(Number(kst.hour)).padStart(2,"0")+String(Number(kst.minute)+30).padStart(2,"0");
+ const cutoffDate=new Date(Date.UTC(
+  Number(kst.year),Number(kst.month)-1,Number(kst.day),
+  Number(kst.hour),Number(kst.minute)+30
+ ));
+ const cutoff=
+  cutoffDate.getUTCFullYear()+
+  String(cutoffDate.getUTCMonth()+1).padStart(2,"0")+
+  String(cutoffDate.getUTCDate()).padStart(2,"0")+
+  String(cutoffDate.getUTCHours()).padStart(2,"0")+
+  String(cutoffDate.getUTCMinutes()).padStart(2,"0");
  const schedules=[];
  const depCandidates=depTerminals.slice(0,4);
  const arrCandidates=arrTerminals.slice(0,4);
