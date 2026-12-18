@@ -1701,7 +1701,7 @@ async function runManualBusTerminalSearch(side){
   button.disabled=true;
   status.textContent="터미널 검색 중… 먼저 도착한 결과부터 표시합니다.";
   setManualBusTerminalOptions(selectId,[],"검색 중...");
-  const results=await searchBusTerminalsByName(input.value,(partial,errors,completed)=>{
+  const results=await searchBusTerminalsByName(input.value,(partial,errors,completed,total)=>{
    if(!isCurrent()) return;
    setManualBusTerminalOptions(selectId,partial,"검색 결과에서 터미널 선택");
    if(partial.length===1){
