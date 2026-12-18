@@ -1261,7 +1261,7 @@ $("editManualStationsBtn").addEventListener("click",()=>{
 });
 
 $("manualDepartureCity").addEventListener("change",()=>loadManualStationOptions("manualDepartureCity","manualDepartureStation").catch(error=>alert(error.message)));
-$("manualArrivalCity").addEventListener("change",()=>loadManualStationOptions("manualArrivalCity","manualArrivalStation").catch(error=>alert(error.message)));
+
 
 $("applyManualStationsBtn").addEventListener("click",()=>{
  const dep = $("manualDepartureStation");
