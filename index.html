@@ -342,12 +342,21 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
  width: 100%;
  max-width: 520px;
  margin: 0 auto;
+ overflow: hidden;
+ border-radius: 12px;
 }
 
 .dart-map img {
  display: block;
  width: 100%;
  height: auto;
+ transform: scale(1);
+ transform-origin: var(--zoom-x, 50%) var(--zoom-y, 50%);
+ transition: transform 1.25s cubic-bezier(.2,.75,.25,1);
+}
+
+.dart-map.zoomed img {
+ transform: scale(2.35);
 }
 
 #dartPin {
@@ -874,23 +883,74 @@ const provinces = [...new Set(
  
  // 대한민국 시·도별 다트 위치 (지도 기준 %)
 const provincePositions = {
- "서울특별시": { x: 47, y: 28 },
- "인천광역시": { x: 35, y: 31 },
- "경기도": { x: 51, y: 25 },
- "강원특별자치도": { x: 75, y: 17 },
- "충청북도": { x: 62, y: 40 },
- "충청남도": { x: 37, y: 44 },
- "대전광역시": { x: 53, y: 49 },
- "세종특별자치시": { x: 47, y: 45 },
- "전북특별자치도": { x: 48, y: 58 },
- "광주광역시": { x: 36, y: 69 },
- "전라남도": { x: 48, y: 77 },
- "경상북도": { x: 76, y: 43 },
- "대구광역시": { x: 73, y: 57 },
- "울산광역시": { x: 86, y: 64 },
- "부산광역시": { x: 80, y: 69 },
- "경상남도": { x: 68, y: 70 },
- "제주특별자치도": { x: 43, y: 94 }
+  "서울특별시": {
+    "x": -1563.69,
+    "y": 559.7
+  },
+  "부산광역시": {
+    "x": -1563.23,
+    "y": 560.38
+  },
+  "대구광역시": {
+    "x": -1563.33,
+    "y": 560.16
+  },
+  "인천광역시": {
+    "x": -1563.83,
+    "y": 559.69
+  },
+  "광주광역시": {
+    "x": -1563.72,
+    "y": 560.4
+  },
+  "대전광역시": {
+    "x": -1563.6,
+    "y": 560.05
+  },
+  "울산광역시": {
+    "x": -1563.19,
+    "y": 560.28
+  },
+  "세종특별자치시": {
+    "x": -1563.63,
+    "y": 559.99
+  },
+  "경기도": {
+    "x": -1563.65,
+    "y": 559.7
+  },
+  "충청북도": {
+    "x": -1563.5,
+    "y": 559.94
+  },
+  "충청남도": {
+    "x": -1563.72,
+    "y": 560
+  },
+  "전라북도": {
+    "x": -1563.65,
+    "y": 560.23
+  },
+  "전라남도": {
+    "x": -1563.71,
+    "y": 560.48
+  },
+  "경상북도": {
+    "x": -1563.3,
+    "y": 560.05
+  },
+  "경상남도": {
+    "x": -1563.4,
+    "y": 560.35
+  },
+  "제주특별자치도": {
+    "x": -1563.79,
+    "y": 560.9
+  },
+  "강원특별자치도": {
+    "x": -1563.4,
+    "y": 559.65
+  }
 };
 
 function pick(isRoulette=false){
@@ -993,9 +1053,13 @@ async function startDartPick(){
  openDartModal(province);
 
  // 다트 애니메이션이 끝날 때까지 대기
- await new Promise(resolve => setTimeout(resolve, 1100));
+ await new Promise(resolve => setTimeout(resolve, 850));
+ const dartMap = document.querySelector(".dart-map");
+ dartMap.classList.add("zoomed");
+ await new Promise(resolve => setTimeout(resolve, 1550));
 
  $("dartModal").style.display = "none";
+ dartMap.classList.remove("zoomed");
 
  // 선택된 지역에서 여행지 추천
  pick(false);
@@ -2014,6 +2078,9 @@ function openDartModal(province){
 
  $("dartText").textContent = "두구 두구 두구...";
 
+ map.classList.remove("zoomed");
+ map.style.setProperty("--zoom-x", position.x + "%");
+ map.style.setProperty("--zoom-y", position.y + "%");
  pin.classList.remove("fly");
  pin.style.opacity = "0";
 
