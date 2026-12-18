@@ -762,7 +762,7 @@ function fillTowns(){
 function setTravelMode(mode){
  travelMode = mode;
 
- document.querySelectorAll(".travel-mode").forEach(btn=>{
+ document.querySelectorAll(".travel-mode[data-mode]").forEach(btn=>{
   btn.classList.toggle("active", btn.dataset.mode === mode);
  });
 
@@ -782,7 +782,7 @@ function setTravelMode(mode){
 
  clearResult();
 }
-document.querySelectorAll(".travel-mode").forEach(btn=>{
+document.querySelectorAll(".travel-mode[data-mode]").forEach(btn=>{
  btn.addEventListener("click",()=>{
   setTravelMode(btn.dataset.mode);
  });
