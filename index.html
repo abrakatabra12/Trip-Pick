@@ -1468,7 +1468,15 @@ async function getCachedRouteSearch(key, loader, ttl=5*60*1000){
  const now=Date.now();
  const cached=routeSearchCache.get(key);
  if(cached && cached.expiresAt>now) return cached.promise;
- const promise=Promise.resolve().then(loader).catch(error=>{
+ const promise=Promise.resolve().then(loader).then(result=>{
+  // 빈 결과는 캐시하지 않습니다. 일시적인 장소/API 응답 실패 후 재검색할 수 있게 합니다.
+  if(Array.isArray(result) && result.length===0){
+   routeSearchCache.delete(key);
+  }else{
+   routeSearchCache.set(key,{promise,expiresAt:Date.now()+ttl});
+  }
+  return result;
+ }).catch(error=>{
   routeSearchCache.delete(key);
   throw error;
  });
@@ -1626,31 +1634,45 @@ async function searchBusTerminalsByName(query,onUpdate=()=>{}){
  const keyword=String(query || "").trim();
  if(keyword.length<2) throw new Error("지역명이나 터미널 이름을 두 글자 이상 입력해 주세요.");
 
- const found=[];
+ // 입력한 이름과 터미널 표기 변형을 함께 조회해 TAGO 명칭 차이로 인한 누락을 줄입니다.
+ const variants=[...new Set([
+  keyword,
+  keyword.replace(/(고속|시외|종합)?버스터미널|버스\\s*터미널|터미널/g,"").trim(),
+  keyword+"터미널",
+  keyword+"종합터미널"
+ ].filter(value=>value.length>=2))];
+ const found=new Map();
  const errors=[];
  let completed=0;
- // 먼저 응답한 API 결과를 즉시 반영하고, 나머지는 도착하는 대로 합칩니다.
- await Promise.all(["express","intercity"].map(async type=>{
+ const total=variants.length*2;
+
+ await Promise.all(["express","intercity"].flatMap(type=>variants.map(async terminalNm=>{
   try{
-   const data=await requestBusApi(type,"terminals",{terminalNm:keyword,pageNo:1,numOfRows:100});
+   const data=await requestBusApi(type,"terminals",{terminalNm,pageNo:1,numOfRows:100});
    const raw=data.response?.body?.items?.item;
    const items=Array.isArray(raw)?raw:raw?[raw]:[];
    items.forEach(item=>{
     if(item && item.terminalId && item.terminalNm){
-     found.push({type,terminalId:item.terminalId,terminalNm:item.terminalNm,cityName:item.cityName || ""});
+     const key=type+":"+item.terminalId;
+     if(!found.has(key)){
+      found.set(key,{type,terminalId:item.terminalId,terminalNm:item.terminalNm,cityName:item.cityName || ""});
+     }
     }
    });
   }catch(error){
-   errors.push((type==="express"?"고속":"시외")+" API: "+(error.message || "조회 실패"));
+   errors.push((type==="express"?"고속":"시외")+" "+terminalNm+": "+(error.message || "조회 실패"));
   }finally{
    completed++;
-   const unique=[...new Map(found.map(item=>[item.type+":"+item.terminalId,item])).values()];
-   onUpdate(unique,errors,completed);
+   const results=[...found.values()];
+   onUpdate(results,errors,completed,total);
   }
- }));
- const unique=[...new Map(found.map(item=>[item.type+":"+item.terminalId,item])).values()];
- if(!unique.length && errors.length===2) throw new Error("고속·시외 터미널 검색에 모두 실패했습니다. 잠시 후 다시 시도해 주세요. ("+errors.join(" / ")+")");
- return unique;
+ })));
+
+ const results=[...found.values()];
+ if(!results.length && errors.length===total){
+  throw new Error("고속·시외 터미널 검색에 실패했습니다. ("+errors.slice(0,3).join(" / ")+")");
+ }
+ return results;
 }
 
 function setManualBusTerminalOptions(selectId, terminals, placeholder){
@@ -1688,7 +1710,7 @@ async function runManualBusTerminalSearch(side){
    }else if(partial.length>1){
     status.textContent=partial.length+"개 터미널 확인 · 추가 결과를 불러오는 중…";
    }else{
-    status.textContent="검색 중… ("+completed+"/2)";
+    status.textContent="검색 중… ("+completed+"/"+(total || 2)+")";
    }
   });
   if(!isCurrent()) return;
