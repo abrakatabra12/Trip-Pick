@@ -644,6 +644,11 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
    <button type="button" class="btn primary" id="applyManualStationsBtn" style="margin-top:16px;">선택한 역으로 열차 조회</button>
   </div>
 
+  <div id="manualStationSummary" style="display:none;margin-top:16px;padding:12px 14px;background:#fbf7f6;border:1px solid #ead6da;border-radius:10px;">
+   <div id="manualStationSummaryText" style="font-size:13px;line-height:1.7;color:#66585a;"></div>
+   <button type="button" id="editManualStationsBtn" style="margin-top:8px;padding:7px 12px;border:1px solid #713541;border-radius:7px;background:#fff;color:#713541;cursor:pointer;">선택한 역 변경</button>
+  </div>
+
   <div id="routeResult" style="display:none; margin-top:24px;">
  <h3>이동 경로 안내</h3>
    
@@ -1257,6 +1262,10 @@ async function loadManualStationOptions(citySelectId, stationSelectId){
  if(!normalized.length) throw new Error("선택한 지역의 역 목록을 확인하지 못했습니다.");
 }
 
+$("editManualStationsBtn").addEventListener("click",()=>{
+ $("manualStationPanel").style.display = "block";
+});
+
 $("manualDepartureCity").addEventListener("change",()=>loadManualStationOptions("manualDepartureCity","manualDepartureStation").catch(error=>alert(error.message)));
 $("manualArrivalCity").addEventListener("change",()=>loadManualStationOptions("manualArrivalCity","manualArrivalStation").catch(error=>alert(error.message)));
 
@@ -1269,6 +1278,8 @@ $("applyManualStationsBtn").addEventListener("click",()=>{
  }
  window.manualKtxDepartureStation = {nodeid:dep.value,nodename:dep.selectedOptions[0].dataset.name};
  window.manualKtxArrivalStation = {nodeid:arr.value,nodename:arr.selectedOptions[0].dataset.name};
+ $("manualStationSummaryText").innerHTML = "<strong>선택한 출발역</strong> : " + window.manualKtxDepartureStation.nodename + "<br><strong>선택한 도착역</strong> : " + window.manualKtxArrivalStation.nodename;
+ $("manualStationSummary").style.display = "block";
  $("manualStationPanel").style.display = "none";
  $("findRouteBtn").click();
 });
@@ -1666,6 +1677,11 @@ if(transport === "driving"){
 
 }else if(transport === "ktx"){
 
+ if(window.manualKtxDepartureStation && window.manualKtxArrivalStation){
+  $("manualStationSummaryText").innerHTML = "<strong>선택한 출발역</strong> : " + window.manualKtxDepartureStation.nodename + "<br><strong>선택한 도착역</strong> : " + window.manualKtxArrivalStation.nodename;
+  $("manualStationSummary").style.display = "block";
+ }
+
  let departureStations = window.manualKtxDepartureStation
   ? [window.manualKtxDepartureStation]
   : await getNearbyStations(start).catch(()=>[]);
@@ -1964,6 +1980,9 @@ if(transport === "driving"){
 
   routeDetails.innerHTML =
    `<p style="color:#b00020; white-space:pre-line;">${error.message}</p>`;
+  if(transport === "ktx" && window.manualKtxDepartureStation && window.manualKtxArrivalStation){
+   $("manualStationSummary").style.display = "block";
+  }
  }
 });
 
