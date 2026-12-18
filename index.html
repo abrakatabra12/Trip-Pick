@@ -2199,19 +2199,27 @@ if(transport === "public"){
 
   if(!result.schedules.length){
    $("manualBusPanel").style.display="block";
-   if(!$("manualBusDepartureSelect")._terminalItems){setManualBusTerminalOptions("manualBusDepartureSelect",result.departureTerminals,"출발 터미널 선택");}
-   if(!$("manualBusArrivalSelect")._terminalItems){setManualBusTerminalOptions("manualBusArrivalSelect",result.arrivalTerminals,"도착 터미널 선택");}
-
-   // 도착 터미널은 여행지 좌표로 자동 검색하고, 검색에 실패한 경우에만 직접 선택창을 표시
-   const arrivalNeedsManual=!result.arrivalTerminals.length;
-   $("manualBusArrivalField").style.display=arrivalNeedsManual?"block":"none";
-   if(!window.manualBusDepartureTerminal && result.departureTerminals.length){$("manualBusDepartureSelect").selectedIndex=1;}
+   // 검색할 때마다 현재 목적지 기준 결과로 목록을 새로 구성해 이전 검색의 빈 목록이 남지 않게 합니다.
+   setManualBusTerminalOptions(
+    "manualBusDepartureSelect",
+    result.departureTerminals,
+    result.departureTerminals.length?"출발 터미널 선택":"자동 검색 결과 없음 · 지역명으로 검색"
+   );
+   $("manualBusArrivalField").style.display="none";
+   setManualBusTerminalOptions(
+    "manualBusArrivalSelect",
+    result.arrivalTerminals,
+    result.arrivalTerminals.length?"도착 터미널 자동 검색 결과":"여행지 주변 도착 터미널을 찾지 못했습니다."
+   );
+   if(!window.manualBusDepartureTerminal && result.departureTerminals.length){
+    $("manualBusDepartureSelect").selectedIndex=1;
+   }
 
    const statusParts=[];
    if(!result.departureTerminals.length) statusParts.push("출발 터미널을 자동으로 찾지 못했습니다. 출발 터미널을 검색해 주세요.");
    else statusParts.push("출발 터미널은 자동 검색했습니다. 다른 터미널을 원하면 목록에서 바꿀 수 있습니다.");
-   if(arrivalNeedsManual) statusParts.push("여행지 주변 도착 터미널을 찾지 못해 직접 검색이 필요합니다.");
-   else statusParts.push("도착 터미널은 여행지 주변에서 자동으로 찾았습니다.");
+   if(result.arrivalTerminals.length) statusParts.push("도착 터미널은 여행지 주변에서 자동으로 찾았습니다.");
+   else statusParts.push("여행지 주변에서 시간표 조회에 사용할 수 있는 도착 터미널을 찾지 못했습니다. 도착 터미널은 직접 선택하지 않도록 설정되어 있습니다.");
    statusParts.push("자동 검색한 조합에서 조회 가능한 시간표를 찾지 못했습니다.");
    $("manualBusSearchStatus").textContent=statusParts.join(" ");
 
@@ -2219,7 +2227,7 @@ if(transport === "public"){
     <div style="padding:16px;background:#fff;border-radius:12px;margin-top:12px;">
      <h3 style="margin:0 0 10px;">버스 시간표</h3>
      <p>자동 검색한 터미널 조합에서 조회 가능한 시간표를 찾지 못했습니다.</p>
-     <p style="font-size:13px;color:#777;line-height:1.6;">출발 터미널 ${result.departureCount}곳 · 도착 터미널 ${result.arrivalCount}곳을 확인했습니다. 도착 터미널은 자동 설정되며, 검색에 실패한 경우에만 직접 선택할 수 있습니다.</p>
+     <p style="font-size:13px;color:#777;line-height:1.6;">출발 터미널 ${result.departureCount}곳 · 도착 터미널 ${result.arrivalCount}곳을 확인했습니다. 도착 터미널은 여행지 주변에서 자동 검색합니다. 자동 검색 결과가 없으면 버스 시간표를 조회할 수 없습니다.</p>
     </div>`;
    return;
   }
