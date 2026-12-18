@@ -1458,7 +1458,9 @@ $("findRouteBtn").addEventListener("click",async ()=>{
   }
 
   let route;
-
+  let departureStation;
+  let arrivalStation;
+  let trains;
 
 if(transport === "driving"){
  route = await getCarRoute(start,end);
@@ -1471,8 +1473,16 @@ if(transport === "driving"){
  const departureStations = await getNearbyStations(start);
  const arrivalStations = await getNearbyStations(end);
 
- const departureStation = departureStations[0];
- const arrivalStation = arrivalStations[0];
+ if(!departureStations.length){
+  throw new Error("출발지 주변에 이용할 수 있는 기차역이 없습니다.");
+ }
+
+ if(!arrivalStations.length){
+  throw new Error("목적지 주변에 이용할 수 있는 기차역이 없습니다.");
+ }
+
+ departureStation = departureStations[0];
+ arrivalStation = arrivalStations[0];
 
  const today = new Date();
  const date =
@@ -1480,7 +1490,7 @@ if(transport === "driving"){
   String(today.getMonth()+1).padStart(2,"0") +
   String(today.getDate()).padStart(2,"0");
 
- const trains = await getTrainTimetable(
+ trains = await getTrainTimetable(
   departureStation,
   arrivalStation,
   date
