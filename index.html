@@ -649,8 +649,8 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
 
   <div id="manualBusPanel" style="display:none;margin-top:18px;padding:16px;background:#f5e9eb;border:1px solid #ead6da;border-radius:12px;">
    <strong style="display:block;color:#713541;margin-bottom:6px;">버스 터미널 직접 선택</strong>
-   <p style="font-size:13px;color:#66585a;line-height:1.6;margin:0 0 14px;">자동 검색된 터미널을 선택하거나 터미널 이름으로 TAGO 등록 여부를 검색해 주세요. 실제 등록된 터미널만 시간표 조회에 사용합니다.</p>
-   <div class="field"><label for="manualBusDepartureSearch">출발 터미널 검색</label>
+   <p style="font-size:13px;color:#66585a;line-height:1.6;margin:0 0 14px;">자동 검색된 터미널을 선택하거나 출발 터미널을 찾지 못한 경우 지역명이나 터미널 이름으로 검색할 수 있습니다. 도착 터미널은 여행지 주변에서 자동으로 찾습니다.</p>
+   <div class="field"><label for="manualBusDepartureSearch">출발 터미널 찾기</label>
     <div style="display:flex;gap:8px;"><input id="manualBusDepartureSearch" type="text" placeholder="예: 계룡, 대전복합, 동서울" style="flex:1;min-width:0;"><button type="button" class="btn secondary" id="searchBusDepartureBtn">검색</button></div>
     <select id="manualBusDepartureSelect" style="margin-top:8px;width:100%;"><option value="">출발 터미널 선택</option></select></div>
    <div class="field" id="manualBusArrivalField" style="display:none;margin-top:14px;"><label for="manualBusArrivalSearch">도착 터미널 검색</label>
@@ -1605,15 +1605,28 @@ function getKstDateTimeParts(){
 // 터미널 이름으로 TAGO 등록 터미널을 직접 검색
 async function searchBusTerminalsByName(query){
  const keyword=String(query || "").trim();
- if(keyword.length<2) throw new Error("터미널 이름을 두 글자 이상 입력해 주세요.");
+ if(keyword.length<2) throw new Error("지역명이나 터미널 이름을 두 글자 이상 입력해 주세요.");
+
+ // 고속·시외 API를 따로 조회합니다. 한쪽 API가 실패해도 다른 쪽 결과는 표시합니다.
+ const requests=await Promise.allSettled(
+  ["express","intercity"].map(async type=>{
+   const data=await requestBusApi(type,"terminals",{terminalNm:keyword,pageNo:1,numOfRows:100});
+   const raw=data.response?.body?.items?.item;
+   const items=Array.isArray(raw)?raw:raw?[raw]:[];
+   return items
+    .filter(item=>item && item.terminalId && item.terminalNm)
+    .map(item=>({type,terminalId:item.terminalId,terminalNm:item.terminalNm,cityName:item.cityName || ""}));
+  })
+ );
  const found=[];
- for(const type of ["express","intercity"]){
-  const data=await requestBusApi(type,"terminals",{terminalNm:keyword,pageNo:1,numOfRows:100});
-  const raw=data.response?.body?.items?.item;
-  const items=Array.isArray(raw)?raw:raw?[raw]:[];
-  items.forEach(item=>{if(item.terminalId && item.terminalNm) found.push({type,terminalId:item.terminalId,terminalNm:item.terminalNm,cityName:item.cityName || ""});});
- }
- return [...new Map(found.map(item=>[item.type+":"+item.terminalId,item])).values()];
+ const errors=[];
+ requests.forEach((result,index)=>{
+  if(result.status==="fulfilled") found.push(...result.value);
+  else errors.push((index===0?"고속":"시외")+" API: "+(result.reason?.message || "조회 실패"));
+ });
+ const unique=[...new Map(found.map(item=>[item.type+":"+item.terminalId,item])).values()];
+ if(!unique.length && errors.length===2) throw new Error("고속·시외 터미널 검색에 모두 실패했습니다. 잠시 후 다시 시도해 주세요. ("+errors.join(" / ")+")");
+ return unique;
 }
 
 function setManualBusTerminalOptions(selectId, terminals, placeholder){
@@ -1634,14 +1647,29 @@ async function runManualBusTerminalSearch(side){
  const selectId=departure?"manualBusDepartureSelect":"manualBusArrivalSelect";
  const button=$(departure?"searchBusDepartureBtn":"searchBusArrivalBtn");
  const status=$("manualBusSearchStatus");
+ const select=$(selectId);
  try{
   button.disabled=true;
-  status.textContent="TAGO 등록 터미널을 검색하고 있습니다.";
+  status.textContent="TAGO 고속·시외 터미널을 검색하고 있습니다.";
+  setManualBusTerminalOptions(selectId,[],"검색 중...");
   const results=await searchBusTerminalsByName(input.value);
   setManualBusTerminalOptions(selectId,results,"검색 결과에서 터미널 선택");
-  status.textContent=results.length ? results.length+"개 터미널을 찾았습니다. 목록에서 선택해 주세요." : "등록된 터미널을 찾지 못했습니다. 지역명이나 다른 터미널 이름으로 검색해 주세요.";
- }catch(error){status.textContent=error.message || "터미널 검색에 실패했습니다.";}
- finally{button.disabled=false;}
+  if(results.length===1){
+   select.value="0";
+   status.textContent="터미널 1곳을 찾았습니다. 자동 선택했습니다. 아래 버튼으로 시간표를 조회할 수 있습니다.";
+  }else if(results.length>1){
+   status.textContent=results.length+"개 터미널을 찾았습니다. 목록에서 출발 터미널을 골라 주세요.";
+  }else{
+   status.textContent="검색 결과가 없습니다. 터미널 이름을 더 구체적으로 입력해 주세요. 예: 대전복합, 동서울";
+  }
+  console.log("[수동 버스터미널 검색]",side,results);
+ }catch(error){
+  setManualBusTerminalOptions(selectId,[],"검색 결과 없음");
+  status.textContent=error.message || "터미널 검색에 실패했습니다.";
+  console.error("[수동 버스터미널 검색 오류]",side,error);
+ }finally{
+  button.disabled=false;
+ }
 }
 
 // 실제 TAGO 응답에 존재하는 출발·도착 터미널 조합만 시간표 조회
