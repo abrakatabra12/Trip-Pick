@@ -1595,6 +1595,46 @@ async function fetchResolvedBusTerminals(location, label="위치"){
   }
  }
  await Promise.all(lookups);
+ // 카카오 주변 검색에서 터미널을 찾지 못한 경우, 좌표의 행정구역명으로 TAGO를 다시 조회합니다.
+ if(terminalMap.size===0){
+  const regionNames=await new Promise(resolve=>{
+   try{
+    const geocoder=new kakao.maps.services.Geocoder();
+    geocoder.coord2Address(location.longitude,location.latitude,(result,status)=>{
+     if(status!==kakao.maps.services.Status.OK || !result?.length){resolve([]);return;}
+     const address=result[0].road_address || result[0].address || {};
+     const region1=String(address.region_1depth_name || "").trim();
+     const region2=String(address.region_2depth_name || "").trim();
+     const shortRegion=region1
+      .replace("특별자치도","").replace("특별자치시","")
+      .replace("특별시","").replace("광역시","")
+      .replace("자치도","").replace("도","");
+     resolve([...new Set([region2,region1,shortRegion].filter(v=>v && v.length>=2))]);
+    });
+   }catch(error){resolve([]);}
+  });
+  console.log(`[버스 검색] ${label} 행정구역 대체 검색어:`,regionNames);
+  await Promise.all(["express","intercity"].flatMap(type=>regionNames.map(async terminalNm=>{
+   try{
+    const data=await requestBusApi(type,"terminals",{terminalNm,pageNo:1,numOfRows:100});
+    const raw=data.response?.body?.items?.item;
+    const items=Array.isArray(raw)?raw:raw?[raw]:[];
+    items.forEach(item=>{
+     if(!item?.terminalId || !item?.terminalNm) return;
+     const key=type+":"+item.terminalId;
+     if(!terminalMap.has(key)){
+      terminalMap.set(key,{
+       type,terminalId:item.terminalId,terminalNm:item.terminalNm,
+       cityName:item.cityName || "",placeName:"지역 검색 ("+terminalNm+")",
+       latitude:location.latitude,longitude:location.longitude,distance:50000
+      });
+     }
+    });
+   }catch(error){
+    console.warn("지역명으로 버스터미널 재검색 실패:",type,terminalNm,error);
+   }
+  })));
+ }
  const resolved=[...terminalMap.values()].sort((a,b)=>a.distance-b.distance);
  console.log(`[버스 검색] ${label} TAGO 연결 터미널:`,resolved.map(item=>({
   type:item.type,name:item.terminalNm,place:item.placeName,distance:item.distance
