@@ -1288,10 +1288,10 @@ $("applyManualStationsBtn").addEventListener("click",()=>{
  const dep = $("manualDepartureStation");
  const arr = $("manualArrivalStation");
  if(!dep.value){ alert("출발역을 선택해 주세요."); return; }
- window.manualKtxDepartureStation = {nodeid:dep.value,nodename:dep.selectedOptions[0].dataset.name};
+ window.manualKtxDepartureStation = {nodeid:dep.value,nodename:dep.selectedOptions[0].dataset.name,name:dep.selectedOptions[0].dataset.name};
  if($("manualArrivalFallback").style.display !== "none"){
   if(!arr.value){ alert("도착역을 선택해 주세요."); return; }
-  window.manualKtxArrivalStation = {nodeid:arr.value,nodename:arr.selectedOptions[0].dataset.name};
+  window.manualKtxArrivalStation = {nodeid:arr.value,nodename:arr.selectedOptions[0].dataset.name,name:arr.selectedOptions[0].dataset.name};
  }else{
   window.manualKtxArrivalStation = null;
  }
