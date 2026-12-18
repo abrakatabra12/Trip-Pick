@@ -1352,6 +1352,185 @@ async function getLastMileGuidanceHtml(arrivalStation,destination){
  }
 }
 
+// TAGO 고속·시외버스 API 요청
+async function requestBusApi(type, action, params = {}){
+ const url = new URL("https://trip-pick-route.a01090768948.workers.dev/");
+ url.searchParams.set("mode","bus");
+ url.searchParams.set("type",type);
+ url.searchParams.set("action",action);
+ Object.entries(params).forEach(([key,value])=>{
+  if(value !== undefined && value !== null && value !== ""){
+   url.searchParams.set(key,String(value));
+  }
+ });
+ const response = await fetch(url);
+ const data = await response.json();
+ if(!response.ok){
+  throw new Error(data.error || "버스 정보를 불러오지 못했습니다.");
+ }
+ if(data.response?.header?.resultCode && data.response.header.resultCode !== "00"){
+  throw new Error(data.response.header.resultMsg || "버스 API 조회에 실패했습니다.");
+ }
+ return data;
+}
+
+// 카카오 장소 검색으로 출발지·여행지 주변 버스터미널 후보 수집
+function searchNearbyBusPlaces(location){
+ const places = new kakao.maps.services.Places();
+ const keywords = ["고속버스터미널","시외버스터미널","종합버스터미널","버스터미널"];
+ const tasks = keywords.map(keyword=>new Promise(resolve=>{
+  places.keywordSearch(keyword,(result,status)=>{
+   if(status !== kakao.maps.services.Status.OK || !result?.length){
+    resolve([]);
+    return;
+   }
+   resolve(result.map(place=>({
+    placeName:place.place_name,
+    address:place.road_address_name || place.address_name || "",
+    latitude:Number(place.y),
+    longitude:Number(place.x),
+    distance:Number(place.distance || 0)
+   })).filter(place=>
+    Number.isFinite(place.latitude) && Number.isFinite(place.longitude)
+   ));
+  },{
+   location:new kakao.maps.LatLng(location.latitude,location.longitude),
+   radius:20000,
+   sort:kakao.maps.services.SortBy.DISTANCE,
+   size:10
+  });
+ }));
+ return Promise.all(tasks).then(groups=>{
+  const unique = new Map();
+  groups.flat().forEach(place=>{
+   const key = place.placeName.replace(/\s/g,"");
+   if(!unique.has(key) || place.distance < unique.get(key).distance){
+    unique.set(key,place);
+   }
+  });
+  return [...unique.values()].sort((a,b)=>a.distance-b.distance).slice(0,8);
+ });
+}
+
+function normalizeTerminalName(value){
+ return String(value || "").toLowerCase().replace(/\\s|터미널|종합|고속|시외|\(|\)|（|）/g,"");
+}
+
+// 카카오 주변 장소명을 TAGO 터미널 코드로 연결
+async function resolveBusTerminals(location){
+ const places = await searchNearbyBusPlaces(location);
+ const terminalMap = new Map();
+ const types = ["express","intercity"];
+ const candidates = places.slice(0,6);
+ const lookups = [];
+ for(const place of candidates){
+  for(const type of types){
+   lookups.push((async()=>{
+    const searchName = place.placeName
+     .replace(/(고속|시외|종합)?버스터미널/g,"")
+     .replace(/터미널/g,"")
+     .trim() || place.placeName;
+    const names = [...new Set([searchName,place.placeName])];
+    for(const terminalNm of names){
+     try{
+      const data = await requestBusApi(type,"terminals",{terminalNm,pageNo:1,numOfRows:100});
+      const raw = data.response?.body?.items?.item;
+      const items = Array.isArray(raw) ? raw : raw ? [raw] : [];
+      const target = normalizeTerminalName(place.placeName);
+      const found = items.filter(item=>{
+       const name = normalizeTerminalName(item.terminalNm);
+       return name && (target.includes(name) || name.includes(target) ||
+        normalizeTerminalName(searchName).includes(name) ||
+        name.includes(normalizeTerminalName(searchName)));
+      });
+      found.forEach(item=>{
+       if(!item.terminalId || !item.terminalNm) return;
+       const key = type + ":" + item.terminalId;
+       if(!terminalMap.has(key)){
+        terminalMap.set(key,{
+         type,
+         terminalId:item.terminalId,
+         terminalNm:item.terminalNm,
+         cityName:item.cityName || "",
+         placeName:place.placeName,
+         latitude:place.latitude,
+         longitude:place.longitude,
+         distance:place.distance
+        });
+       }
+      });
+      if(found.length) break;
+     }catch(error){
+      console.warn("버스터미널 코드 검색 실패:",type,place.placeName,error);
+     }
+    }
+   })());
+  }
+ }
+ await Promise.all(lookups);
+ return [...terminalMap.values()].sort((a,b)=>a.distance-b.distance);
+}
+
+function formatBusDateTime(value){
+ const digits=String(value || "").replace(/\\D/g,"");
+ if(digits.length < 12) return "";
+ return digits.slice(8,10)+":"+digits.slice(10,12);
+}
+
+function getKstDateTimeParts(){
+ const parts=new Intl.DateTimeFormat("en-CA",{
+  timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit",
+  hour:"2-digit",minute:"2-digit",hourCycle:"h23"
+ }).formatToParts(new Date());
+ const result={};
+ parts.forEach(part=>{if(part.type!=="literal") result[part.type]=part.value;});
+ return result;
+}
+
+// 실제 TAGO 응답에 존재하는 출발·도착 터미널 조합만 시간표 조회
+async function findBusSchedules(start,end){
+ const depTerminals=await resolveBusTerminals(start);
+ const arrTerminals=await resolveBusTerminals(end);
+ if(!depTerminals.length){
+  throw new Error("출발지 주변에서 TAGO에 등록된 버스터미널을 찾지 못했습니다.");
+ }
+ if(!arrTerminals.length){
+  throw new Error("여행지 주변에서 TAGO에 등록된 버스터미널을 찾지 못했습니다.");
+ }
+ const kst=getKstDateTimeParts();
+ const date=kst.year+kst.month+kst.day;
+ const cutoff=date+String(Number(kst.hour)).padStart(2,"0")+String(Number(kst.minute)+30).padStart(2,"0");
+ const schedules=[];
+ const depCandidates=depTerminals.slice(0,4);
+ const arrCandidates=arrTerminals.slice(0,4);
+ for(const type of ["express","intercity"]){
+  for(const dep of depCandidates.filter(item=>item.type===type)){
+   for(const arr of arrCandidates.filter(item=>item.type===type)){
+    if(dep.terminalId===arr.terminalId) continue;
+    try{
+     const data=await requestBusApi(type,"timetable",{
+      depTerminalId:dep.terminalId,
+      arrTerminalId:arr.terminalId,
+      depPlandTime:date,
+      pageNo:1,
+      numOfRows:100
+     });
+     const raw=data.response?.body?.items?.item;
+     const items=Array.isArray(raw)?raw:raw?[raw]:[];
+     items.filter(item=>{
+      const departure=String(item.depPlandTime || "");
+      return departure.length>=12 && departure>=cutoff;
+     }).forEach(item=>schedules.push({type,departureTerminal:dep,arrivalTerminal:arr,item}));
+    }catch(error){
+     console.warn("버스 시간표 조회 실패:",dep.terminalNm,arr.terminalNm,type,error);
+    }
+   }
+  }
+ }
+ schedules.sort((a,b)=>String(a.item.depPlandTime).localeCompare(String(b.item.depPlandTime)));
+ return {schedules:schedules.slice(0,8),date,departureCount:depTerminals.length,arrivalCount:arrTerminals.length};
+}
+
 // 주변 기차역 검색
 async function getNearbyStations(location){
 
@@ -1770,7 +1949,53 @@ if(transport === "public"){
  routeMap.style.display = "none";
  return;
 
-}else if(transport === "driving"){
+}else if(transport === "bus"){
+  const result=await findBusSchedules(start,end);
+  routeMap.style.display="none";
+  if(!result.schedules.length){
+   routeDetails.innerHTML=`
+    <div style="padding:16px;background:#fff;border-radius:12px;margin-top:12px;">
+     <h3 style="margin:0 0 10px;">고속·시외버스 조회 결과</h3>
+     <p>주변 터미널은 확인했지만, 오늘 출발하는 시간표를 찾지 못했습니다.</p>
+     <p style="font-size:13px;color:#777;line-height:1.6;">출발지 주변 터미널 ${result.departureCount}곳 · 여행지 주변 터미널 ${result.arrivalCount}곳을 확인했습니다. 다른 이동수단도 확인해 주세요.</p>
+    </div>`;
+   return;
+  }
+  const routeCards=result.schedules.map((entry,index)=>{
+   const item=entry.item;
+   const depName=item.depTerminalNm || entry.departureTerminal.terminalNm;
+   const arrName=item.arrTerminalNm || entry.arrivalTerminal.terminalNm;
+   const depTime=formatBusDateTime(item.depPlandTime);
+   const arrTime=formatBusDateTime(item.arrPlandTime);
+   const fare=Number(item.charge);
+   const grade=item.gradeNm || item.busGradeNm || item.busTypeNm || "버스";
+   const originTerminal=entry.departureTerminal;
+   const destinationTerminal=entry.arrivalTerminal;
+   const toDep=`https://map.kakao.com/link/by/traffic/${encodeURIComponent("출발지")},${start.latitude},${start.longitude}/${encodeURIComponent(depName)},${originTerminal.latitude},${originTerminal.longitude}`;
+   const fromArr=`https://map.kakao.com/link/by/traffic/${encodeURIComponent(arrName)},${destinationTerminal.latitude},${destinationTerminal.longitude}/${encodeURIComponent(destination.name)},${end.latitude},${end.longitude}`;
+   return `
+    <div style="padding:14px;border:1px solid ${index===0?"#713541":"#eee"};border-radius:10px;margin-top:12px;">
+     ${index===0?'<p style="color:#713541;font-weight:bold;margin:0 0 8px;">가장 빠른 출발</p>':""}
+     <p style="font-weight:bold;margin:0 0 8px;">${depName} → ${arrName}</p>
+     <p style="font-size:19px;font-weight:700;margin:6px 0;">${depTime}${arrTime?" → "+arrTime:""}</p>
+     <p style="font-size:13px;color:#777;">${entry.type==="express"?"고속버스":"시외버스"} · ${grade}</p>
+     <p><strong>요금</strong> : ${Number.isFinite(fare)?fare.toLocaleString("ko-KR")+"원":"요금 정보 없음"}</p>
+     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+      <a href="${toDep}" target="_blank" rel="noopener" style="flex:1;text-align:center;padding:9px;border:1px solid #713541;border-radius:8px;color:#713541;text-decoration:none;font-size:13px;">출발지 → 터미널</a>
+      <a href="${fromArr}" target="_blank" rel="noopener" style="flex:1;text-align:center;padding:9px;background:#713541;border-radius:8px;color:white;text-decoration:none;font-size:13px;">도착 터미널 → 여행지</a>
+     </div>
+    </div>`;
+  }).join("");
+  routeDetails.innerHTML=`
+   <div style="padding:16px;background:#fff;border-radius:12px;margin-top:12px;">
+    <h3 style="margin:0 0 8px;">고속·시외버스 시간표</h3>
+    <p style="font-size:13px;color:#713541;">오늘 출발 · 출발 30분 이후 기준</p>
+    ${routeCards}
+    <p style="font-size:12px;color:#888;line-height:1.6;margin-top:14px;">시간표는 TAGO 조회 결과입니다. 실제 운행 여부와 잔여 좌석은 예매 단계에서 확인해 주세요. 시외버스는 당일 배차정보만 제공될 수 있습니다.</p>
+   </div>`;
+  return;
+ 
+ }else if(transport === "driving"){
  route = await getCarRoute(start,end);
 
 }else if(transport === "walking"){
