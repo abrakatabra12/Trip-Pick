@@ -1451,7 +1451,7 @@ async function requestBusApi(type, action, params = {}){
 }
 
 // 카카오 장소 검색으로 출발지·여행지 주변 버스터미널 후보 수집
-function searchNearbyBusPlaces(location){
+function searchNearbyBusPlaces(location,label="위치"){
  const places = new kakao.maps.services.Places();
  const keywords = ["고속버스터미널","시외버스터미널","종합버스터미널","버스터미널","버스 터미널"];
  const tasks = keywords.map(keyword=>new Promise(resolve=>{
