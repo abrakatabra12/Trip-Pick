@@ -1388,6 +1388,46 @@ async function getLastMileGuidanceHtml(arrivalStation,destination){
  }
 }
 
+
+async function getBusLastMileGuidanceHtml(arrivalTerminal,destination){
+ const terminalName = arrivalTerminal.terminalNm || arrivalTerminal.placeName || "";
+ const startLat = Number(arrivalTerminal.latitude);
+ const startLon = Number(arrivalTerminal.longitude);
+ const endLat = Number(destination.mapy);
+ const endLon = Number(destination.mapx);
+
+ if(!terminalName || ![startLat,startLon,endLat,endLon].every(Number.isFinite)){
+  return `
+   <div style="margin-top:14px;padding:14px;background:#fbf7f6;border:1px solid #ead6da;border-radius:10px;">
+    <strong style="color:#713541;">버스 도착 후 여행지까지</strong>
+    <p style="font-size:13px;color:#66585a;margin:6px 0 0;">터미널 또는 여행지 좌표를 확인하지 못해 후속 경로를 만들지 못했습니다.</p>
+   </div>`;
+ }
+
+ const start = `${encodeURIComponent(terminalName)},${startLat},${startLon}`;
+ const end = `${encodeURIComponent(destination.name)},${endLat},${endLon}`;
+ const transitUrl = `https://map.kakao.com/link/by/traffic/${start}/${end}`;
+ const drivingUrl = `https://map.kakao.com/link/by/car/${start}/${end}`;
+
+ return `
+  <div style="margin-top:14px;padding:14px;background:#fbf7f6;border:1px solid #ead6da;border-radius:10px;">
+   <strong style="color:#713541;">버스 도착 후 여행지까지</strong>
+   <p style="font-size:13px;color:#66585a;margin:6px 0 12px;">
+    ${terminalName}에서 ${destination.name}까지 이동 경로를 확인하세요.
+   </p>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <a href="${transitUrl}" target="_blank" rel="noopener"
+       style="flex:1;text-align:center;padding:10px;border-radius:8px;background:#713541;color:white;text-decoration:none;">
+     대중교통 길찾기
+    </a>
+    <a href="${drivingUrl}" target="_blank" rel="noopener"
+       style="flex:1;text-align:center;padding:10px;border-radius:8px;border:1px solid #713541;color:#713541;text-decoration:none;">
+     자동차 길찾기
+    </a>
+   </div>
+  </div>`;
+}
+
 // TAGO 고속·시외버스 API 요청
 async function requestBusApi(type, action, params = {}){
  const url = new URL("https://trip-pick-route.a01090768948.workers.dev/");
@@ -1997,15 +2037,23 @@ if(transport === "public"){
 }else if(transport === "bus"){
   const result=await findBusSchedules(start,end);
   routeMap.style.display="none";
+
   if(!result.schedules.length){
    routeDetails.innerHTML=`
     <div style="padding:16px;background:#fff;border-radius:12px;margin-top:12px;">
-     <h3 style="margin:0 0 10px;">고속·시외버스 조회 결과</h3>
-     <p>주변 터미널은 확인했지만, 오늘 출발하는 시간표를 찾지 못했습니다.</p>
-     <p style="font-size:13px;color:#777;line-height:1.6;">출발지 주변 터미널 ${result.departureCount}곳 · 여행지 주변 터미널 ${result.arrivalCount}곳을 확인했습니다. 다른 이동수단도 확인해 주세요.</p>
+     <h3 style="margin:0 0 10px;">버스 시간표</h3>
+     <p>출발 터미널과 도착 터미널은 확인했지만, 오늘 출발하는 시간표를 찾지 못했습니다.</p>
+     <p style="font-size:13px;color:#777;line-height:1.6;">출발 터미널 ${result.departureCount}곳 · 도착 터미널 ${result.arrivalCount}곳을 확인했습니다. 다른 날짜나 이동수단을 확인해 주세요.</p>
     </div>`;
    return;
   }
+
+  const firstSchedule=result.schedules[0];
+  const firstDeparture=firstSchedule.departureTerminal;
+  const firstArrival=firstSchedule.arrivalTerminal;
+  const lastMileHtml=await getBusLastMileGuidanceHtml(firstArrival,destination);
+  const dateLabel="오늘 출발 · 출발 30분 이후 기준";
+
   const routeCards=result.schedules.map((entry,index)=>{
    const item=entry.item;
    const depName=item.depTerminalNm || entry.departureTerminal.terminalNm;
@@ -2014,32 +2062,31 @@ if(transport === "public"){
    const arrTime=formatBusDateTime(item.arrPlandTime);
    const fare=Number(item.charge);
    const grade=item.gradeNm || item.busGradeNm || item.busTypeNm || "버스";
-   const originTerminal=entry.departureTerminal;
-   const destinationTerminal=entry.arrivalTerminal;
-   const toDep=`https://map.kakao.com/link/by/traffic/${encodeURIComponent("출발지")},${start.latitude},${start.longitude}/${encodeURIComponent(depName)},${originTerminal.latitude},${originTerminal.longitude}`;
-   const fromArr=`https://map.kakao.com/link/by/traffic/${encodeURIComponent(arrName)},${destinationTerminal.latitude},${destinationTerminal.longitude}/${encodeURIComponent(destination.name)},${end.latitude},${end.longitude}`;
+
    return `
-    <div style="padding:14px;border:1px solid ${index===0?"#713541":"#eee"};border-radius:10px;margin-top:12px;">
+    <div style="padding:14px;border:1px solid ${index===0?"#713541":"#eee"};border-radius:10px;margin-bottom:10px;">
      ${index===0?'<p style="color:#713541;font-weight:bold;margin:0 0 8px;">가장 빠른 출발</p>':""}
-     <p style="font-weight:bold;margin:0 0 8px;">${depName} → ${arrName}</p>
-     <p style="font-size:19px;font-weight:700;margin:6px 0;">${depTime}${arrTime?" → "+arrTime:""}</p>
-     <p style="font-size:13px;color:#777;">${entry.type==="express"?"고속버스":"시외버스"} · ${grade}</p>
+     <p><strong>${entry.type==="express"?"고속버스":"시외버스"}</strong> · ${grade}</p>
+     <p style="font-size:19px;font-weight:700;margin:6px 0;">${depTime} → ${arrTime || "도착시간 정보 없음"}</p>
+     <p style="font-size:13px;color:#777;margin:6px 0;">${depName} 출발 → ${arrName} 도착</p>
      <p><strong>요금</strong> : ${Number.isFinite(fare)?fare.toLocaleString("ko-KR")+"원":"요금 정보 없음"}</p>
-     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
-      <a href="${toDep}" target="_blank" rel="noopener" style="flex:1;text-align:center;padding:9px;border:1px solid #713541;border-radius:8px;color:#713541;text-decoration:none;font-size:13px;">출발지 → 터미널</a>
-      <a href="${fromArr}" target="_blank" rel="noopener" style="flex:1;text-align:center;padding:9px;background:#713541;border-radius:8px;color:white;text-decoration:none;font-size:13px;">도착 터미널 → 여행지</a>
-     </div>
     </div>`;
   }).join("");
+
   routeDetails.innerHTML=`
    <div style="padding:16px;background:#fff;border-radius:12px;margin-top:12px;">
-    <h3 style="margin:0 0 8px;">고속·시외버스 시간표</h3>
-    <p style="font-size:13px;color:#713541;">오늘 출발 · 출발 30분 이후 기준</p>
-    ${routeCards}
-    <p style="font-size:12px;color:#888;line-height:1.6;margin-top:14px;">시간표는 TAGO 조회 결과입니다. 실제 운행 여부와 잔여 좌석은 예매 단계에서 확인해 주세요. 시외버스는 당일 배차정보만 제공될 수 있습니다.</p>
+    <h3 style="margin-bottom:14px;">버스 시간표</h3>
+    <p><strong>출발 터미널</strong> : ${firstDeparture.terminalNm}</p>
+    <p><strong>도착 터미널</strong> : ${firstArrival.terminalNm}</p>
+    <p style="color:#713541;font-size:13px;margin-top:8px;">${dateLabel}</p>
+    <div style="margin-top:18px;">
+     ${routeCards}
+    </div>
+    ${lastMileHtml}
+    <p style="font-size:12px;color:#888;line-height:1.6;margin-top:14px;">시간표는 TAGO 조회 결과입니다. 실제 운행 여부와 잔여 좌석은 예매 단계에서 확인해 주세요.</p>
    </div>`;
   return;
- 
+
  }else if(transport === "driving"){
  route = await getCarRoute(start,end);
 
