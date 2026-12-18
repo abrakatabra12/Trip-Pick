@@ -647,6 +647,18 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
     <button type="button" class="btn primary" id="applyManualStationsBtn" style="margin-top:16px;">선택한 역으로 열차 조회</button>
   </div>
 
+  <div id="manualBusPanel" style="display:none;margin-top:18px;padding:16px;background:#f5e9eb;border:1px solid #ead6da;border-radius:12px;">
+   <strong style="display:block;color:#713541;margin-bottom:6px;">버스 터미널 직접 선택</strong>
+   <p style="font-size:13px;color:#66585a;line-height:1.6;margin:0 0 14px;">자동 검색된 터미널을 선택하거나 터미널 이름으로 TAGO 등록 여부를 검색해 주세요. 실제 등록된 터미널만 시간표 조회에 사용합니다.</p>
+   <div class="field"><label for="manualBusDepartureSearch">출발 터미널 검색</label>
+    <div style="display:flex;gap:8px;"><input id="manualBusDepartureSearch" type="text" placeholder="예: 계룡, 대전복합, 동서울" style="flex:1;min-width:0;"><button type="button" class="btn secondary" id="searchBusDepartureBtn">검색</button></div>
+    <select id="manualBusDepartureSelect" style="margin-top:8px;width:100%;"><option value="">출발 터미널 선택</option></select></div>
+   <div class="field" style="margin-top:14px;"><label for="manualBusArrivalSearch">도착 터미널 검색</label>
+    <div style="display:flex;gap:8px;"><input id="manualBusArrivalSearch" type="text" placeholder="예: 강릉, 속초, 대전복합" style="flex:1;min-width:0;"><button type="button" class="btn secondary" id="searchBusArrivalBtn">검색</button></div>
+    <select id="manualBusArrivalSelect" style="margin-top:8px;width:100%;"><option value="">도착 터미널 선택</option></select></div>
+   <p id="manualBusSearchStatus" style="font-size:12px;color:#66585a;line-height:1.5;margin:10px 0 0;"></p>
+   <button type="button" class="btn primary" id="applyManualBusTerminalsBtn" style="margin-top:14px;">선택한 터미널로 시간표 조회</button>
+  </div>
   <div id="manualStationSummary" style="display:none;margin-top:16px;padding:12px 14px;background:#fbf7f6;border:1px solid #ead6da;border-radius:10px;">
    <div id="manualStationSummaryText" style="font-size:13px;line-height:1.7;color:#66585a;"></div>
    <button type="button" id="editManualStationsBtn" style="margin-top:8px;padding:7px 12px;border:1px solid #713541;border-radius:7px;background:#fff;color:#713541;cursor:pointer;">선택한 역 변경</button>
@@ -1590,17 +1602,53 @@ function getKstDateTimeParts(){
  return result;
 }
 
+// 터미널 이름으로 TAGO 등록 터미널을 직접 검색
+async function searchBusTerminalsByName(query){
+ const keyword=String(query || "").trim();
+ if(keyword.length<2) throw new Error("터미널 이름을 두 글자 이상 입력해 주세요.");
+ const found=[];
+ for(const type of ["express","intercity"]){
+  const data=await requestBusApi(type,"terminals",{terminalNm:keyword,pageNo:1,numOfRows:100});
+  const raw=data.response?.body?.items?.item;
+  const items=Array.isArray(raw)?raw:raw?[raw]:[];
+  items.forEach(item=>{if(item.terminalId && item.terminalNm) found.push({type,terminalId:item.terminalId,terminalNm:item.terminalNm,cityName:item.cityName || ""});});
+ }
+ return [...new Map(found.map(item=>[item.type+":"+item.terminalId,item])).values()];
+}
+
+function setManualBusTerminalOptions(selectId, terminals, placeholder){
+ const select=$(selectId);
+ select._terminalItems=terminals;
+ select.innerHTML="<option value=\"\">"+placeholder+"</option>"+terminals.map((item,index)=>"<option value=\""+index+"\">"+item.terminalNm+" ("+(item.type==="express"?"고속":"시외")+")"+(item.cityName?" · "+item.cityName:"")+"</option>").join("");
+}
+
+function getSelectedManualBusTerminal(selectId){
+ const select=$(selectId);
+ const index=Number(select.value);
+ return select.value!=="" ? (select._terminalItems || [])[index] || null : null;
+}
+
+async function runManualBusTerminalSearch(side){
+ const departure=side==="departure";
+ const input=$(departure?"manualBusDepartureSearch":"manualBusArrivalSearch");
+ const selectId=departure?"manualBusDepartureSelect":"manualBusArrivalSelect";
+ const button=$(departure?"searchBusDepartureBtn":"searchBusArrivalBtn");
+ const status=$("manualBusSearchStatus");
+ try{
+  button.disabled=true;
+  status.textContent="TAGO 등록 터미널을 검색하고 있습니다.";
+  const results=await searchBusTerminalsByName(input.value);
+  setManualBusTerminalOptions(selectId,results,"검색 결과에서 터미널 선택");
+  status.textContent=results.length ? results.length+"개 터미널을 찾았습니다. 목록에서 선택해 주세요." : "등록된 터미널을 찾지 못했습니다. 지역명이나 다른 터미널 이름으로 검색해 주세요.";
+ }catch(error){status.textContent=error.message || "터미널 검색에 실패했습니다.";}
+ finally{button.disabled=false;}
+}
+
 // 실제 TAGO 응답에 존재하는 출발·도착 터미널 조합만 시간표 조회
-async function findBusSchedules(start,end){
+async function findBusSchedules(start,end,manualDeparture=null,manualArrival=null){
  console.log("[버스 경로] 출발 좌표:",start,"도착 좌표:",end);
- const depTerminals=await resolveBusTerminals(start,"출발지");
- const arrTerminals=await resolveBusTerminals(end,"도착지");
- if(!depTerminals.length){
-  throw new Error("출발지 주변에서 TAGO에 등록된 버스터미널을 찾지 못했습니다.");
- }
- if(!arrTerminals.length){
-  throw new Error("여행지 주변에서 TAGO에 등록된 버스터미널을 찾지 못했습니다.");
- }
+ const depTerminals=manualDeparture?[manualDeparture]:await resolveBusTerminals(start,"출발지");
+ const arrTerminals=manualArrival?[manualArrival]:await resolveBusTerminals(end,"도착지");
  const kst=getKstDateTimeParts();
  const date=kst.year+kst.month+kst.day;
  const cutoffDate=new Date(Date.UTC(
@@ -1641,7 +1689,7 @@ async function findBusSchedules(start,end){
   }
  }
  schedules.sort((a,b)=>String(a.item.depPlandTime).localeCompare(String(b.item.depPlandTime)));
- return {schedules:schedules.slice(0,8),date,departureCount:depTerminals.length,arrivalCount:arrTerminals.length};
+ return {schedules:schedules.slice(0,8),date,departureCount:depTerminals.length,arrivalCount:arrTerminals.length,departureTerminals:depTerminals,arrivalTerminals:arrTerminals};
 }
 
 // 주변 기차역 검색
@@ -2063,10 +2111,18 @@ if(transport === "public"){
  return;
 
 }else if(transport === "bus"){
-  const result=await findBusSchedules(start,end);
+  const result=await findBusSchedules(start,end,window.manualBusDepartureTerminal || null,window.manualBusArrivalTerminal || null);
   routeMap.style.display="none";
 
   if(!result.schedules.length){
+   $("manualBusPanel").style.display="block";
+   if(!$("manualBusDepartureSelect")._terminalItems){setManualBusTerminalOptions("manualBusDepartureSelect",result.departureTerminals,"출발 터미널 선택");}
+   if(!$("manualBusArrivalSelect")._terminalItems){setManualBusTerminalOptions("manualBusArrivalSelect",result.arrivalTerminals,"도착 터미널 선택");}
+   if(!window.manualBusDepartureTerminal && result.departureTerminals.length){$("manualBusDepartureSelect").selectedIndex=1;}
+   if(!window.manualBusArrivalTerminal && result.arrivalTerminals.length){$("manualBusArrivalSelect").selectedIndex=1;}
+   $("manualBusSearchStatus").textContent = result.departureCount && result.arrivalCount
+    ? "자동 검색된 터미널 조합의 시간표가 없습니다. 다른 터미널을 선택하거나 이름으로 검색해 주세요."
+    : "자동 검색에서 터미널을 찾지 못한 항목을 아래에서 직접 검색해 주세요.";
    routeDetails.innerHTML=`
     <div style="padding:16px;background:#fff;border-radius:12px;margin-top:12px;">
      <h3 style="margin:0 0 10px;">버스 시간표</h3>
@@ -2456,6 +2512,19 @@ if(transport === "public"){
  }
 });
 
+// 버스 터미널 직접 검색 및 선택
+$("searchBusDepartureBtn").addEventListener("click",()=>runManualBusTerminalSearch("departure"));
+$("searchBusArrivalBtn").addEventListener("click",()=>runManualBusTerminalSearch("arrival"));
+$("applyManualBusTerminalsBtn").addEventListener("click",()=>{
+ const departure=getSelectedManualBusTerminal("manualBusDepartureSelect");
+ const arrival=getSelectedManualBusTerminal("manualBusArrivalSelect");
+ if(!departure || !arrival){$("manualBusSearchStatus").textContent="출발 터미널과 도착 터미널을 모두 선택해 주세요.";return;}
+ window.manualBusDepartureTerminal=departure;
+ window.manualBusArrivalTerminal=arrival;
+ $("manualBusPanel").style.display="none";
+ $("routeDetails").innerHTML="<p style=\"color:#66585a;\">선택한 터미널의 시간표를 조회하고 있습니다.</p>";
+ $("findRouteBtn").click();
+});
  // 다트 지도 팝업 테스트
 // 다트 지도 팝업 열기 및 애니메이션
 function openDartModal(province){
