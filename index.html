@@ -1541,33 +1541,49 @@ if(transport === "driving"){
  let trainDate = "";
 
  for(const searchDate of searchDates){
+  const availableRoutes = [];
+
   for(const dep of departureCandidates){
    for(const arr of arrivalCandidates){
     const result = await getTrainTimetable(dep, arr, searchDate);
 
-    const upcomingTrains = result
+    result
      .filter(train =>
       String(train.depplandtime || "") >=
       (searchDate === todayDate ? cutoffKey : searchDate + "0000")
      )
-     .sort((a,b)=>
-      String(a.depplandtime).localeCompare(String(b.depplandtime))
-     );
-
-    if(upcomingTrains.length){
-     departureStation = dep;
-     arrivalStation = arr;
-     trains = upcomingTrains;
-     trainDate = searchDate;
-     foundTrainRoute = true;
-     break;
-    }
+     .forEach(train=>{
+      availableRoutes.push({
+       departure:dep,
+       arrival:arr,
+       train:train
+      });
+     });
    }
-
-   if(foundTrainRoute) break;
   }
 
-  if(foundTrainRoute) break;
+  // 같은 날짜의 후보 역 조합 중 가장 먼저 출발하는 열차 선택
+  availableRoutes.sort((a,b)=>
+   String(a.train.depplandtime).localeCompare(String(b.train.depplandtime))
+  );
+
+  if(availableRoutes.length){
+   const earliest = availableRoutes[0];
+   departureStation = earliest.departure;
+   arrivalStation = earliest.arrival;
+   trains = availableRoutes
+    .filter(item =>
+     item.departure.nodeid === departureStation.nodeid &&
+     item.arrival.nodeid === arrivalStation.nodeid
+    )
+    .map(item=>item.train)
+    .sort((a,b)=>
+     String(a.depplandtime).localeCompare(String(b.depplandtime))
+    );
+   trainDate = searchDate;
+   foundTrainRoute = true;
+   break;
+  }
  }
 
  if(!foundTrainRoute){
