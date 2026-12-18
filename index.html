@@ -1462,6 +1462,20 @@ async function requestBusApi(type, action, params = {}){
  return data;
 }
 
+// 외부 검색 결과 캐시: 같은 위치·역·터미널을 반복 조회하지 않도록 합니다.
+const routeSearchCache = new Map();
+async function getCachedRouteSearch(key, loader, ttl=5*60*1000){
+ const now=Date.now();
+ const cached=routeSearchCache.get(key);
+ if(cached && cached.expiresAt>now) return cached.promise;
+ const promise=Promise.resolve().then(loader).catch(error=>{
+  routeSearchCache.delete(key);
+  throw error;
+ });
+ routeSearchCache.set(key,{promise,expiresAt:now+ttl});
+ return promise;
+}
+
 // 카카오 장소 검색으로 출발지·여행지 주변 버스터미널 후보 수집
 function searchNearbyBusPlaces(location,label="위치"){
  const places = new kakao.maps.services.Places();
@@ -1529,7 +1543,7 @@ function getBusTerminalSearchNames(placeName){
  return [...new Set([cleaned,placeName,...(aliases[aliasKey] || [])].filter(Boolean))];
 }
 
-async function resolveBusTerminals(location, label="위치"){
+async function fetchResolvedBusTerminals(location, label="위치"){
  console.log(`[버스 검색] ${label} 좌표:`,location);
  const places = await searchNearbyBusPlaces(location);
  const terminalMap = new Map();
@@ -1584,6 +1598,11 @@ async function resolveBusTerminals(location, label="위치"){
   type:item.type,name:item.terminalNm,place:item.placeName,distance:item.distance
  })));
  return resolved;
+}
+
+function resolveBusTerminals(location,label="위치"){
+ const key="bus-terminals:"+Number(location.latitude).toFixed(5)+":"+Number(location.longitude).toFixed(5);
+ return getCachedRouteSearch(key,()=>fetchResolvedBusTerminals(location,label),10*60*1000);
 }
 
 function formatBusDateTime(value){
@@ -1742,7 +1761,7 @@ async function findBusSchedules(start,end,manualDeparture=null,manualArrival=nul
 }
 
 // 주변 기차역 검색
-async function getNearbyStations(location){
+async function fetchNearbyStations(location){
 
  const url = new URL(
   "https://trip-pick-route.a01090768948.workers.dev/"
@@ -1776,7 +1795,10 @@ async function getNearbyStations(location){
  return data.stations;
 }
 
- 
+function getNearbyStations(location){
+ const key="nearby-stations:"+Number(location.latitude).toFixed(5)+":"+Number(location.longitude).toFixed(5);
+ return getCachedRouteSearch(key,()=>fetchNearbyStations(location),10*60*1000);
+}
 
 // 열차 시간표 조회
 // 환승 열차 경로 조회
@@ -1808,7 +1830,7 @@ async function getTransferTrainRoutes(departureStations, arrivalStations, date, 
 }
 
 
-async function getTrainTimetable(departureStation, arrivalStation, date){
+async function fetchTrainTimetable(departureStation, arrivalStation, date){
 
  const url = new URL(
   "https://trip-pick-route.a01090768948.workers.dev/"
@@ -1856,6 +1878,11 @@ async function getTrainTimetable(departureStation, arrivalStation, date){
  return trainList.filter(train =>
   train && typeof train === "object"
  );
+}
+
+function getTrainTimetable(departureStation,arrivalStation,date){
+ const key="train-timetable:"+departureStation.nodeid+":"+arrivalStation.nodeid+":"+date;
+ return getCachedRouteSearch(key,()=>fetchTrainTimetable(departureStation,arrivalStation,date),2*60*1000);
 }
 
 
