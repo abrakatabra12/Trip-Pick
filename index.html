@@ -1485,7 +1485,7 @@ function searchNearbyBusPlaces(location){
    }
   });
   const found=[...unique.values()].sort((a,b)=>a.distance-b.distance);
-  console.log("주변 버스터미널 후보:",found.map(place=>({
+  console.log(`[버스 검색] ${label} 주변 터미널 후보:`,found.map(place=>({
    name:place.placeName,distance:place.distance,address:place.address
   })));
   return found.slice(0,15);
@@ -1494,7 +1494,7 @@ function searchNearbyBusPlaces(location){
 
 function normalizeTerminalName(value){
  return String(value || "").toLowerCase()
-  .replace(/\\s|터미널|종합|고속|시외|버스|\\(|\\)|（|）|선$/g,"");
+  .replace(/\s|터미널|종합|고속|시외|버스|\(|\)|（|）|선$/g,"");
 }
 
 // 카카오 장소명과 TAGO 터미널명을 연결한다.
@@ -1502,7 +1502,7 @@ function normalizeTerminalName(value){
 function getBusTerminalSearchNames(placeName){
  const cleaned=String(placeName || "")
   .replace(/(고속|시외|종합)?버스터미널/g,"")
-  .replace(/버스\\s*터미널|터미널/g,"")
+  .replace(/버스\s*터미널|터미널/g,"")
   .replace(/[()（）]/g," ")
   .trim();
  const aliases={
@@ -1513,11 +1513,12 @@ function getBusTerminalSearchNames(placeName){
   "서울남부터미널":["서울남부"],
   "동서울종합터미널":["동서울"]
  };
- const aliasKey=String(placeName || "").replace(/\\s/g,"");
+ const aliasKey=String(placeName || "").replace(/\s/g,"");
  return [...new Set([cleaned,placeName,...(aliases[aliasKey] || [])].filter(Boolean))];
 }
 
-async function resolveBusTerminals(location){
+async function resolveBusTerminals(location, label="위치"){
+ console.log(`[버스 검색] ${label} 좌표:`,location);
  const places = await searchNearbyBusPlaces(location);
  const terminalMap = new Map();
  const types = ["express","intercity"];
@@ -1567,7 +1568,7 @@ async function resolveBusTerminals(location){
  }
  await Promise.all(lookups);
  const resolved=[...terminalMap.values()].sort((a,b)=>a.distance-b.distance);
- console.log("TAGO 연결 버스터미널:",resolved.map(item=>({
+ console.log(`[버스 검색] ${label} TAGO 연결 터미널:`,resolved.map(item=>({
   type:item.type,name:item.terminalNm,place:item.placeName,distance:item.distance
  })));
  return resolved;
@@ -1591,8 +1592,9 @@ function getKstDateTimeParts(){
 
 // 실제 TAGO 응답에 존재하는 출발·도착 터미널 조합만 시간표 조회
 async function findBusSchedules(start,end){
- const depTerminals=await resolveBusTerminals(start);
- const arrTerminals=await resolveBusTerminals(end);
+ console.log("[버스 경로] 출발 좌표:",start,"도착 좌표:",end);
+ const depTerminals=await resolveBusTerminals(start,"출발지");
+ const arrTerminals=await resolveBusTerminals(end,"도착지");
  if(!depTerminals.length){
   throw new Error("출발지 주변에서 TAGO에 등록된 버스터미널을 찾지 못했습니다.");
  }
