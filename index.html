@@ -1429,6 +1429,11 @@ $("findRouteBtn").addEventListener("click",async ()=>{
  routeDetails.innerHTML = "경로를 조회하고 있습니다...";
  routeMap.style.display = "none";
 
+ // KTX 시간표 변수는 이동수단 분기와 표시 구간에서 함께 사용
+ let departureStation;
+ let arrivalStation;
+ let trains;
+
  try{
   let start;
 
@@ -1458,9 +1463,6 @@ $("findRouteBtn").addEventListener("click",async ()=>{
   }
 
   let route;
-  let departureStation;
-  let arrivalStation;
-  let trains;
 
 if(transport === "driving"){
  route = await getCarRoute(start,end);
