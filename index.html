@@ -300,20 +300,32 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
  font-size: 14px;
 }
 
-/* 선택한 여행지 요약은 팝업을 스크롤해도 상단에 고정 */
+/* 이동 방법 팝업은 상단 정보와 스크롤 영역을 분리 */
 #movementModal .modal-content {
  display: flex;
  flex-direction: column;
+ height: min(760px, calc(100vh - 40px));
+ max-height: calc(100vh - 40px);
+ overflow: hidden;
 }
 
 #movementModal #selectedDestinationSummary {
- position: sticky !important;
- top: 0 !important;
+ position: relative !important;
+ top: auto !important;
  z-index: 30 !important;
- flex-shrink: 0;
+ flex: 0 0 auto;
  align-self: stretch;
  background: #f5e9eb;
  box-shadow: 0 5px 12px rgba(65,35,40,0.10);
+}
+
+#movementModal .movement-modal-body {
+ flex: 1 1 auto;
+ min-height: 0;
+ overflow-y: auto;
+ overscroll-behavior: contain;
+ -webkit-overflow-scrolling: touch;
+ padding: 2px 2px 12px 0;
 }
 
 .modal-content .field + .field {
@@ -594,6 +606,7 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
    <span id="selectedDestinationRegion" style="display:block;color:#777;font-size:12px;margin-top:3px;"></span>
   </div>
 
+  <div class="movement-modal-body">
   <div class="field">
    <label>출발지 설정</label>
    <div class="travel-modes">
@@ -651,6 +664,7 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
    
  <div id="routeDetails"></div>
 </div>
+  </div>
  </div>
 </div>
  
