@@ -1630,6 +1630,30 @@ function getKstDateTimeParts(){
 }
 
 // 터미널 이름으로 TAGO 등록 터미널을 직접 검색
+function groupManualBusTerminals(results){
+ const grouped=new Map();
+ results.forEach(item=>{
+  const nameKey=normalizeTerminalName(item.terminalNm);
+  const cityKey=String(item.cityName || "").replace(/\\s/g,"");
+  const key=nameKey+"|"+cityKey;
+  if(!grouped.has(key)){
+   grouped.set(key,{...item,variants:[item],types:new Set([item.type])});
+  }else{
+   const group=grouped.get(key);
+   if(!group.variants.some(v=>v.type===item.type && v.terminalId===item.terminalId)){
+    group.variants.push(item);
+   }
+   group.types.add(item.type);
+  }
+ });
+ return [...grouped.values()].map(group=>({
+  ...group,
+  type:group.variants[0].type,
+  terminalId:group.variants[0].terminalId,
+  typeLabel:[...group.types].map(type=>type==="express"?"고속":"시외").join("·")
+ }));
+}
+
 async function searchBusTerminalsByName(query,onUpdate=()=>{}){
  const keyword=String(query || "").trim();
  if(keyword.length<2) throw new Error("지역명이나 터미널 이름을 두 글자 이상 입력해 주세요.");
@@ -1663,7 +1687,7 @@ async function searchBusTerminalsByName(query,onUpdate=()=>{}){
    errors.push((type==="express"?"고속":"시외")+" "+terminalNm+": "+(error.message || "조회 실패"));
   }finally{
    completed++;
-   const results=[...found.values()];
+   const results=groupManualBusTerminals([...found.values()]);
    onUpdate(results,errors,completed,total);
   }
  })));
@@ -1673,28 +1697,7 @@ async function searchBusTerminalsByName(query,onUpdate=()=>{}){
   throw new Error("고속·시외 터미널 검색에 실패했습니다. ("+errors.slice(0,3).join(" / ")+")");
  }
 
- // 같은 터미널이 고속·시외 API 및 명칭 변형 검색에서 반복 반환되면 선택지 하나로 묶습니다.
- const grouped=new Map();
- results.forEach(item=>{
-  const nameKey=normalizeTerminalName(item.terminalNm);
-  const cityKey=String(item.cityName || "").replace(/\\s/g,"");
-  const key=nameKey+"|"+cityKey;
-  if(!grouped.has(key)){
-   grouped.set(key,{...item,variants:[item],types:new Set([item.type])});
-  }else{
-   const group=grouped.get(key);
-   if(!group.variants.some(v=>v.type===item.type && v.terminalId===item.terminalId)){
-    group.variants.push(item);
-   }
-   group.types.add(item.type);
-  }
- });
- return [...grouped.values()].map(group=>({
-  ...group,
-  type:group.variants[0].type,
-  terminalId:group.variants[0].terminalId,
-  typeLabel:[...group.types].map(type=>type==="express"?"고속":"시외").join("·")
- }));
+ return groupManualBusTerminals(results);
 }
 
 function setManualBusTerminalOptions(selectId, terminals, placeholder){
