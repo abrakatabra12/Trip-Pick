@@ -300,32 +300,18 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
  font-size: 14px;
 }
 
-/* 이동 방법 팝업은 상단 정보와 스크롤 영역을 분리 */
+/* 이동 방법 팝업은 선택한 여행지를 포함해 전체 내용이 함께 스크롤 */
 #movementModal .modal-content {
- display: flex;
- flex-direction: column;
- height: min(760px, calc(100vh - 40px));
  max-height: calc(100vh - 40px);
- overflow: hidden;
+ overflow-y: auto;
+ overflow-x: hidden;
+ -webkit-overflow-scrolling: touch;
 }
 
 #movementModal #selectedDestinationSummary {
- position: relative !important;
+ position: static !important;
  top: auto !important;
- z-index: 30 !important;
- flex: 0 0 auto;
- align-self: stretch;
- background: #f5e9eb;
- box-shadow: 0 5px 12px rgba(65,35,40,0.10);
-}
-
-#movementModal .movement-modal-body {
- flex: 1 1 auto;
- min-height: 0;
- overflow-y: auto;
- overscroll-behavior: contain;
- -webkit-overflow-scrolling: touch;
- padding: 2px 2px 12px 0;
+ z-index: auto !important;
 }
 
 .modal-content .field + .field {
@@ -600,7 +586,7 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
   <h2>어떻게 이동할까요?</h2>
   <p>출발지와 이동수단을 선택해 주세요.</p>
 
-  <div id="selectedDestinationSummary" style="position:sticky;top:0;z-index:5;padding:12px 14px;margin:14px 0 18px;background:#f5e9eb;border:1px solid #ead6da;border-radius:12px;">
+  <div id="selectedDestinationSummary" style="position:static;padding:12px 14px;margin:14px 0 18px;background:#f5e9eb;border:1px solid #ead6da;border-radius:12px;">
    <div style="font-size:12px;color:#8e4a57;margin-bottom:4px;">선택한 여행지</div>
    <strong id="selectedDestinationName" style="display:block;color:#713541;font-size:16px;">여행지를 먼저 추천받아 주세요.</strong>
    <span id="selectedDestinationRegion" style="display:block;color:#777;font-size:12px;margin-top:3px;"></span>
@@ -616,6 +602,9 @@ select{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;b
     <button type="button" class="travel-mode" id="manualLocationBtn">
      직접 입력
     </button>
+   </div>
+   <div id="currentLocationStatus" style="display:block;margin-top:10px;padding:10px 12px;background:#fbf7f6;border:1px solid #ead6da;border-radius:9px;color:#66585a;font-size:13px;line-height:1.5;">
+    현재 위치를 확인하면 주소가 여기에 표시됩니다.
    </div>
    <input type="text" id="startLocation"
     placeholder="출발할 주소나 장소를 입력하세요."
@@ -1550,21 +1539,40 @@ $("movementModal").addEventListener("click",(e)=>{
  }
 });
 
-// 현재 위치 선택
+// 현재 위치 선택 및 주소 표시
 $("currentLocationBtn").addEventListener("click",()=>{
  $("currentLocationBtn").classList.add("active");
  $("manualLocationBtn").classList.remove("active");
  $("startLocation").style.display="none";
+ const status = $("currentLocationStatus");
+ status.textContent = "현재 위치를 확인하고 있습니다...";
 
  navigator.geolocation.getCurrentPosition(
   (position)=>{
    window.currentLatitude = position.coords.latitude;
    window.currentLongitude = position.coords.longitude;
-   alert("현재 위치를 확인했습니다.");
+
+   const geocoder = new kakao.maps.services.Geocoder();
+   geocoder.coord2Address(
+    position.coords.longitude,
+    position.coords.latitude,
+    (result, geoStatus)=>{
+     if(geoStatus === kakao.maps.services.Status.OK && result.length){
+      const address = result[0].road_address?.address_name
+       || result[0].address?.address_name
+       || "주소 정보를 확인할 수 없습니다.";
+      status.textContent = "현재 위치: " + address;
+     }else{
+      status.textContent = "현재 위치는 확인했지만 주소를 불러오지 못했습니다.";
+     }
+    }
+   );
   },
   (error)=>{
+   status.textContent = "현재 위치를 가져오지 못했습니다. 브라우저의 위치 권한을 확인해 주세요.";
    alert("현재 위치를 가져오지 못했습니다. 위치 권한을 확인해 주세요.");
-  }
+  },
+  { enableHighAccuracy:true, timeout:15000, maximumAge:60000 }
  );
 });
 
@@ -1575,6 +1583,7 @@ $("manualLocationBtn").addEventListener("click",()=>{
  $("startLocation").style.display="block";
 
  $("startLocation").focus();
+ $("currentLocationStatus").textContent = "직접 입력한 출발지를 사용합니다.";
 
  window.currentLatitude = null;
  window.currentLongitude = null;
