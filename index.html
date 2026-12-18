@@ -1226,10 +1226,14 @@ async function getTrainTimetable(departureStation, arrivalStation, date){
  const items = data.response?.body?.items?.item;
 
  if(!items){
-  throw new Error("해당 날짜에 운행하는 열차가 없습니다.");
+  return [];
  }
 
- return Array.isArray(items) ? items : [items];
+ const trainList = Array.isArray(items) ? items : [items];
+
+ return trainList.filter(train =>
+  train && typeof train === "object"
+ );
 }
 
 
@@ -1483,23 +1487,40 @@ if(transport === "driving"){
   throw new Error("목적지 주변에 이용할 수 있는 기차역이 없습니다.");
  }
 
- departureStation = departureStations[0];
- arrivalStation = arrivalStations[0];
-
  const today = new Date();
  const date =
   today.getFullYear() +
   String(today.getMonth()+1).padStart(2,"0") +
   String(today.getDate()).padStart(2,"0");
 
- trains = await getTrainTimetable(
-  departureStation,
-  arrivalStation,
-  date
- );
+ // 가장 가까운 역부터 최대 3곳씩 조합해 시간표가 있는 구간을 찾음
+ const departureCandidates = departureStations.slice(0,3);
+ const arrivalCandidates = arrivalStations.slice(0,3);
 
- console.log("출발역:", departureStation);
- console.log("도착역:", arrivalStation);
+ let foundTrainRoute = false;
+
+ for(const dep of departureCandidates){
+  for(const arr of arrivalCandidates){
+   const result = await getTrainTimetable(dep, arr, date);
+
+   if(result.length){
+    departureStation = dep;
+    arrivalStation = arr;
+    trains = result;
+    foundTrainRoute = true;
+    break;
+   }
+  }
+
+  if(foundTrainRoute) break;
+ }
+
+ if(!foundTrainRoute){
+  throw new Error("주변 기차역 사이에 오늘 운행하는 직통 열차가 없습니다. 환승이 필요한 구간일 수 있습니다.");
+ }
+
+ console.log("선택된 출발역:", departureStation);
+ console.log("선택된 도착역:", arrivalStation);
  console.log("열차 시간표:", trains);
 
 }else{
