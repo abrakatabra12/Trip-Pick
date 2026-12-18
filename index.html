@@ -1603,27 +1603,32 @@ function getKstDateTimeParts(){
 }
 
 // 터미널 이름으로 TAGO 등록 터미널을 직접 검색
-async function searchBusTerminalsByName(query){
+async function searchBusTerminalsByName(query,onUpdate=()=>{}){
  const keyword=String(query || "").trim();
  if(keyword.length<2) throw new Error("지역명이나 터미널 이름을 두 글자 이상 입력해 주세요.");
 
- // 고속·시외 API를 따로 조회합니다. 한쪽 API가 실패해도 다른 쪽 결과는 표시합니다.
- const requests=await Promise.allSettled(
-  ["express","intercity"].map(async type=>{
+ const found=[];
+ const errors=[];
+ let completed=0;
+ // 먼저 응답한 API 결과를 즉시 반영하고, 나머지는 도착하는 대로 합칩니다.
+ await Promise.all(["express","intercity"].map(async type=>{
+  try{
    const data=await requestBusApi(type,"terminals",{terminalNm:keyword,pageNo:1,numOfRows:100});
    const raw=data.response?.body?.items?.item;
    const items=Array.isArray(raw)?raw:raw?[raw]:[];
-   return items
-    .filter(item=>item && item.terminalId && item.terminalNm)
-    .map(item=>({type,terminalId:item.terminalId,terminalNm:item.terminalNm,cityName:item.cityName || ""}));
-  })
- );
- const found=[];
- const errors=[];
- requests.forEach((result,index)=>{
-  if(result.status==="fulfilled") found.push(...result.value);
-  else errors.push((index===0?"고속":"시외")+" API: "+(result.reason?.message || "조회 실패"));
- });
+   items.forEach(item=>{
+    if(item && item.terminalId && item.terminalNm){
+     found.push({type,terminalId:item.terminalId,terminalNm:item.terminalNm,cityName:item.cityName || ""});
+    }
+   });
+  }catch(error){
+   errors.push((type==="express"?"고속":"시외")+" API: "+(error.message || "조회 실패"));
+  }finally{
+   completed++;
+   const unique=[...new Map(found.map(item=>[item.type+":"+item.terminalId,item])).values()];
+   onUpdate(unique,errors,completed);
+  }
+ }));
  const unique=[...new Map(found.map(item=>[item.type+":"+item.terminalId,item])).values()];
  if(!unique.length && errors.length===2) throw new Error("고속·시외 터미널 검색에 모두 실패했습니다. 잠시 후 다시 시도해 주세요. ("+errors.join(" / ")+")");
  return unique;
@@ -1648,15 +1653,30 @@ async function runManualBusTerminalSearch(side){
  const button=$(departure?"searchBusDepartureBtn":"searchBusArrivalBtn");
  const status=$("manualBusSearchStatus");
  const select=$(selectId);
+ const searchToken=(select._searchToken || 0)+1;
+ select._searchToken=searchToken;
+ const isCurrent=()=>select._searchToken===searchToken;
  try{
   button.disabled=true;
-  status.textContent="TAGO 고속·시외 터미널을 검색하고 있습니다.";
+  status.textContent="터미널 검색 중… 먼저 도착한 결과부터 표시합니다.";
   setManualBusTerminalOptions(selectId,[],"검색 중...");
-  const results=await searchBusTerminalsByName(input.value);
+  const results=await searchBusTerminalsByName(input.value,(partial,errors,completed)=>{
+   if(!isCurrent()) return;
+   setManualBusTerminalOptions(selectId,partial,"검색 결과에서 터미널 선택");
+   if(partial.length===1){
+    select.value="0";
+    status.textContent="터미널 1곳 확인 · 나머지 API 응답을 기다리는 중…";
+   }else if(partial.length>1){
+    status.textContent=partial.length+"개 터미널 확인 · 추가 결과를 불러오는 중…";
+   }else{
+    status.textContent="검색 중… ("+completed+"/2)";
+   }
+  });
+  if(!isCurrent()) return;
   setManualBusTerminalOptions(selectId,results,"검색 결과에서 터미널 선택");
   if(results.length===1){
    select.value="0";
-   status.textContent="터미널 1곳을 찾았습니다. 자동 선택했습니다. 아래 버튼으로 시간표를 조회할 수 있습니다.";
+   status.textContent="터미널 1곳을 찾았습니다. 자동 선택했습니다.";
   }else if(results.length>1){
    status.textContent=results.length+"개 터미널을 찾았습니다. 목록에서 출발 터미널을 골라 주세요.";
   }else{
@@ -1664,11 +1684,12 @@ async function runManualBusTerminalSearch(side){
   }
   console.log("[수동 버스터미널 검색]",side,results);
  }catch(error){
+  if(!isCurrent()) return;
   setManualBusTerminalOptions(selectId,[],"검색 결과 없음");
   status.textContent=error.message || "터미널 검색에 실패했습니다.";
   console.error("[수동 버스터미널 검색 오류]",side,error);
  }finally{
-  button.disabled=false;
+  if(isCurrent()) button.disabled=false;
  }
 }
 
