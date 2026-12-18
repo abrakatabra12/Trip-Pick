@@ -1186,6 +1186,35 @@ async function getNearbyStations(location){
  
 
 // 열차 시간표 조회
+// 환승 열차 경로 조회
+async function getTransferTrainRoutes(departureStations, arrivalStations, date, cutoffKey){
+
+ const url = new URL(
+  "https://trip-pick-route.a01090768948.workers.dev/"
+ );
+
+ url.searchParams.set("mode", "train");
+ url.searchParams.set("type", "transfer");
+ url.searchParams.set("depStations", JSON.stringify(departureStations));
+ url.searchParams.set("arrStations", JSON.stringify(arrivalStations));
+ url.searchParams.set("depPlandTime", date);
+ url.searchParams.set("cutoffKey", cutoffKey);
+
+ const response = await fetch(url);
+ const data = await response.json();
+
+ if(!response.ok){
+  throw new Error(data.error || "환승 열차를 조회하지 못했습니다.");
+ }
+
+ if(!Array.isArray(data.routes)){
+  throw new Error("환승 경로 응답 형식이 올바르지 않습니다.");
+ }
+
+ return data.routes;
+}
+
+
 async function getTrainTimetable(departureStation, arrivalStation, date){
 
  const url = new URL(
@@ -1438,6 +1467,7 @@ $("findRouteBtn").addEventListener("click",async ()=>{
  let arrivalStation;
  let trains;
  let trainDate;
+ let transferRoutes = [];
 
  try{
   let start;
@@ -1587,7 +1617,24 @@ if(transport === "driving"){
  }
 
  if(!foundTrainRoute){
-  throw new Error("오늘과 내일 출발하는 열차 중 출발까지 30분 이상 남은 직통 열차를 찾지 못했습니다. 환승이 필요한 구간일 수 있습니다.");
+  // 직통 열차가 없으면 1회 환승 경로 검색
+  for(const searchDate of searchDates){
+   transferRoutes = await getTransferTrainRoutes(
+    departureCandidates,
+    arrivalCandidates,
+    searchDate,
+    searchDate === todayDate ? cutoffKey : searchDate + "0000"
+   );
+
+   if(transferRoutes.length){
+    trainDate = searchDate;
+    break;
+   }
+  }
+
+  if(!transferRoutes.length){
+   throw new Error("오늘과 내일 출발하는 직통 또는 1회 환승 열차를 찾지 못했습니다.");
+  }
  }
 
  console.log("현재 한국 시각:", nowKey);
@@ -1616,6 +1663,36 @@ if(transport === "driving"){
    const formatFare = value => {
     return Number(value).toLocaleString("ko-KR") + "원";
    };
+
+   if(transferRoutes.length){
+    const formatTrainTime = value => {
+     const time = String(value);
+     return time.slice(8,10) + ":" + time.slice(10,12);
+    };
+    const formatFare = value => Number(value || 0).toLocaleString("ko-KR") + "원";
+    const dateLabel = trainDate === todayDate ? "오늘 출발" : "내일 출발";
+
+    routeDetails.innerHTML = `
+     <div style="padding:16px; background:#fff; border-radius:12px; margin-top:12px;">
+      <h3 style="margin-bottom:8px;">환승 열차 추천</h3>
+      <p style="color:#713541; font-size:13px;">${dateLabel} · 환승 대기시간 30분 이상</p>
+      ${transferRoutes.slice(0,3).map((item,index)=>`
+       <div style="padding:14px; border:1px solid ${index===0 ? "#713541" : "#eee"}; border-radius:10px; margin-top:12px;">
+        ${index===0 ? '<p style="color:#713541;font-weight:bold;">가장 빠른 환승 경로</p>' : ""}
+        <p><strong>${item.departure.name}</strong> (${formatTrainTime(item.firstTrain.depplandtime)}) → <strong>${item.transfer.name}</strong> (${formatTrainTime(item.firstTrain.arrplandtime)})</p>
+        <p style="font-size:13px;color:#777;">${item.firstTrain.traingradename} · ${item.firstTrain.trainno}</p>
+        <p style="margin:8px 0;color:#713541;">환승 대기 ${item.waitMinutes}분</p>
+        <p><strong>${item.transfer.name}</strong> (${formatTrainTime(item.secondTrain.depplandtime)}) → <strong>${item.arrival.name}</strong> (${formatTrainTime(item.secondTrain.arrplandtime)})</p>
+        <p style="font-size:13px;color:#777;">${item.secondTrain.traingradename} · ${item.secondTrain.trainno}</p>
+        <p><strong>총 소요시간</strong> : ${Math.floor(item.totalMinutes/60)}시간 ${item.totalMinutes%60}분</p>
+        <p><strong>예상 운임 합계</strong> : ${formatFare(item.totalFare)}</p>
+       </div>
+      `).join("")}
+      <p style="font-size:12px;color:#888;line-height:1.6;margin-top:14px;">환승 대기시간은 시간표 기준 계산값입니다. 실제 승강장 이동 및 열차 지연 여부를 확인해 주세요.</p>
+     </div>
+    `;
+    return;
+   }
 
    routeDetails.innerHTML = `
     <div style="padding:16px; background:#fff; border-radius:12px; margin-top:12px;">
