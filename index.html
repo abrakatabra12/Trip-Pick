@@ -1437,6 +1437,7 @@ $("findRouteBtn").addEventListener("click",async ()=>{
  let departureStation;
  let arrivalStation;
  let trains;
+ let trainDate;
 
  try{
   let start;
@@ -1487,41 +1488,97 @@ if(transport === "driving"){
   throw new Error("목적지 주변에 이용할 수 있는 기차역이 없습니다.");
  }
 
- const today = new Date();
- const date =
-  today.getFullYear() +
-  String(today.getMonth()+1).padStart(2,"0") +
-  String(today.getDate()).padStart(2,"0");
+ // 한국 시간(KST)을 기준으로 현재 시각과 조회 날짜 계산
+ const kstParts = new Intl.DateTimeFormat("en-CA",{
+  timeZone:"Asia/Seoul",
+  year:"numeric",
+  month:"2-digit",
+  day:"2-digit",
+  hour:"2-digit",
+  minute:"2-digit",
+  hourCycle:"h23"
+ }).formatToParts(new Date());
 
- // 가장 가까운 역부터 최대 3곳씩 조합해 시간표가 있는 구간을 찾음
+ const kst = {};
+ kstParts.forEach(part=>{
+  if(part.type !== "literal") kst[part.type] = part.value;
+ });
+
+ const todayDate = kst.year + kst.month + kst.day;
+ const nowKey = todayDate + kst.hour + kst.minute;
+
+ // 출발 준비 시간을 고려해 현재 시각보다 30분 뒤부터 검색
+ const cutoffDate = new Date(Date.UTC(
+  Number(kst.year),
+  Number(kst.month)-1,
+  Number(kst.day),
+  Number(kst.hour),
+  Number(kst.minute)+30
+ ));
+
+ const makeDateKey = date =>
+  date.getUTCFullYear() +
+  String(date.getUTCMonth()+1).padStart(2,"0") +
+  String(date.getUTCDate()).padStart(2,"0");
+
+ const cutoffKey =
+  makeDateKey(cutoffDate) +
+  String(cutoffDate.getUTCHours()).padStart(2,"0") +
+  String(cutoffDate.getUTCMinutes()).padStart(2,"0");
+
+ const tomorrowDate = makeDateKey(new Date(Date.UTC(
+  Number(kst.year),
+  Number(kst.month)-1,
+  Number(kst.day)+1
+ )));
+
+ // 오늘 남은 열차를 먼저 찾고, 없으면 내일 시간표 조회
+ const searchDates = [todayDate,tomorrowDate];
  const departureCandidates = departureStations.slice(0,3);
  const arrivalCandidates = arrivalStations.slice(0,3);
 
  let foundTrainRoute = false;
+ let trainDate = "";
 
- for(const dep of departureCandidates){
-  for(const arr of arrivalCandidates){
-   const result = await getTrainTimetable(dep, arr, date);
+ for(const searchDate of searchDates){
+  for(const dep of departureCandidates){
+   for(const arr of arrivalCandidates){
+    const result = await getTrainTimetable(dep, arr, searchDate);
 
-   if(result.length){
-    departureStation = dep;
-    arrivalStation = arr;
-    trains = result;
-    foundTrainRoute = true;
-    break;
+    const upcomingTrains = result
+     .filter(train =>
+      String(train.depplandtime || "") >=
+      (searchDate === todayDate ? cutoffKey : searchDate + "0000")
+     )
+     .sort((a,b)=>
+      String(a.depplandtime).localeCompare(String(b.depplandtime))
+     );
+
+    if(upcomingTrains.length){
+     departureStation = dep;
+     arrivalStation = arr;
+     trains = upcomingTrains;
+     trainDate = searchDate;
+     foundTrainRoute = true;
+     break;
+    }
    }
+
+   if(foundTrainRoute) break;
   }
 
   if(foundTrainRoute) break;
  }
 
  if(!foundTrainRoute){
-  throw new Error("주변 기차역 사이에 오늘 운행하는 직통 열차가 없습니다. 환승이 필요한 구간일 수 있습니다.");
+  throw new Error("오늘과 내일 출발하는 열차 중 출발까지 30분 이상 남은 직통 열차를 찾지 못했습니다. 환승이 필요한 구간일 수 있습니다.");
  }
 
+ console.log("현재 한국 시각:", nowKey);
  console.log("선택된 출발역:", departureStation);
  console.log("선택된 도착역:", arrivalStation);
- console.log("열차 시간표:", trains);
+ console.log("조회 날짜:", trainDate);
+ console.log("출발 예정 열차:", trains);
 
 }else{
  throw new Error("아직 지원하지 않는 이동수단입니다.");
@@ -1550,10 +1607,14 @@ if(transport === "driving"){
 
      <p><strong>출발역</strong> : ${departureStation.name}</p>
      <p><strong>도착역</strong> : ${arrivalStation.name}</p>
+     <p style="color:#713541; font-size:13px; margin-top:8px;">
+      ${trainDate === new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()).replace(/-/g,"") ? "오늘 출발" : "내일 출발"} · 출발 30분 전까지 탑승 가능한 열차
+     </p>
 
      <div style="margin-top:18px;">
-      ${trains.map(train => `
-       <div style="padding:14px; border:1px solid #eee; border-radius:10px; margin-bottom:10px;">
+      ${trains.map((train,index) => `
+       <div style="padding:14px; border:1px solid ${index === 0 ? "#713541" : "#eee"}; border-radius:10px; margin-bottom:10px;">
+        ${index === 0 ? '<p style="color:#713541; font-weight:bold; margin-bottom:8px;">가장 빠른 열차</p>' : ""}
         <p><strong>${train.traingradename}</strong></p>
         <p>
          ${formatTrainTime(train.depplandtime)}
